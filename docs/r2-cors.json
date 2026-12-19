@@ -1,0 +1,16 @@
+{
+  "rules": [
+    {
+      "allowed": {
+        "origins": [
+          "https://web-format-conver.<你的子域>.workers.dev",
+          "https://你的自定义域名"
+        ],
+        "methods": ["GET", "HEAD"],
+        "headers": ["*"]
+      },
+      "exposeHeaders": ["Content-Length", "Content-Type"],
+      "maxAgeSeconds": 86400
+    }
+  ]
+}

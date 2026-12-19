@@ -48,6 +48,17 @@ npm run preview    # 预览生产构建
 
 > **音频运行时**：`ffmpeg-core.wasm`（约 31 MB）不纳入版本管理。`dev` / `build` 前会自动通过 `scripts/prepare-ffmpeg-assets.mjs` 从 `node_modules` 同步到 `public/ffmpeg/`；也可手动执行 `npm run prepare:ffmpeg`。首次转码时才按需加载，不占用首屏体积。
 
+### 部署到 Cloudflare Workers + R2
+
+Cloudflare 静态资源单文件上限为 25 MiB，`ffmpeg-core.wasm`（约 30.7 MiB）无法随站点一起上传，因此核心运行时单独放在 R2：
+
+1. 新建 R2 存储桶（如 `web-format-conver-assets`），上传 `ffmpeg-core.js` 与 `ffmpeg-core.wasm` 到前缀 `ffmpeg/` 下（来源：`node_modules/@ffmpeg/core/dist/esm/`）。
+2. 在桶的 Settings 中开启 Public access（`pub-xxxx.r2.dev` 子域或自定义域名），并配置 CORS，允许站点域名 `GET` / `HEAD`（模板见 `docs/r2-cors.json`）。
+3. 在 `.env.production` 中写入 `VITE_FFMPEG_CORE_BASE=https://<你的 R2 公共地址>/ffmpeg`（或在 Cloudflare 构建环境变量中配置同名变量）。
+4. 推送代码后由 `wrangler.jsonc` 托管 `dist/`；构建时 `prepare-ffmpeg-assets.mjs` 检测到该变量后不再把 `ffmpeg-core.*` 打进 `dist/`，只保留同源的轻量 worker 文件。
+
+未配置 `VITE_FFMPEG_CORE_BASE` 时，`dev` / `build` 行为与之前一致，全部从同源 `/ffmpeg/` 加载。
+
 ---
 
 ## 模块说明

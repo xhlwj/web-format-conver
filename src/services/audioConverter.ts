@@ -18,16 +18,28 @@ function getEngineBaseUrl(): string {
   return new URL(`${base}ffmpeg/`, window.location.origin).href
 }
 
+/**
+ * ffmpeg-core.js / ffmpeg-core.wasm 的加载目录。
+ * 配置了 VITE_FFMPEG_CORE_BASE（如 R2 公共地址）时走远端，避免 30.7 MB 的 wasm 超过静态资源单文件限制；
+ * worker.js 等轻量运行时始终与站点同源加载。
+ */
+function getCoreBaseUrl(): string {
+  const remote = import.meta.env.VITE_FFMPEG_CORE_BASE?.trim()
+  if (!remote) return getEngineBaseUrl()
+  return remote.endsWith('/') ? remote : `${remote}/`
+}
+
 async function createEngine(): Promise<FFmpeg> {
   const { FFmpeg: FFmpegClass } = await import('@ffmpeg/ffmpeg')
   const instance = new FFmpegClass()
-  const base = getEngineBaseUrl()
+  const engineBase = getEngineBaseUrl()
+  const coreBase = getCoreBaseUrl()
 
   try {
     await instance.load({
-      coreURL: `${base}ffmpeg-core.js`,
-      wasmURL: `${base}ffmpeg-core.wasm`,
-      classWorkerURL: `${base}worker.js`,
+      coreURL: `${coreBase}ffmpeg-core.js`,
+      wasmURL: `${coreBase}ffmpeg-core.wasm`,
+      classWorkerURL: `${engineBase}worker.js`,
     })
   } catch (error) {
     instance.terminate()
