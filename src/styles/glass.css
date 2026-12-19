@@ -40,3 +40,18 @@
     backdrop-filter: url(#glass-droplet);
   }
 }
+
+/*
+ * 移动端与触屏设备：SVG 位移折射与大面积 backdrop-filter 在滚动时会持续重算采样，
+ * 低端机容易掉帧甚至整页卡死；这里统一退回纯半透明渐变（WorkspaceApp.css 会加深卡片底色）。
+ */
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .glass-surface,
+  .glass-refract,
+  .glass-refract--soft,
+  .glass-refract--strong,
+  .glass-droplet {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

@@ -178,21 +178,43 @@
 
 @media (max-width: 600px) {
   .hero-section {
-    padding: 30px 2px 24px;
+    padding: 16px 2px 14px;
+  }
+
+  /* 窄屏以“工具入口”为先：隐藏眉标、标题合并为一行，把首屏留给上传区 */
+  .eyebrow {
+    display: none;
   }
 
   .hero-copy h1 {
-    font-size: 35px;
+    font-size: 24px;
+    line-height: 1.25;
+    letter-spacing: -0.03em;
+  }
+
+  .hero-copy h1 .hero-title-line {
+    display: inline;
   }
 
   .hero-copy p {
-    font-size: 13px;
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 1.7;
   }
 
   .hero-tip {
     width: auto;
-    padding: 8px 11px;
-    font-size: 11px;
+    margin-top: 9px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 10.5px;
+    line-height: 1.55;
+  }
+
+  .hero-tip svg {
+    width: 13px;
+    height: 13px;
+    margin-top: 0;
   }
 
   .desktop-break {

@@ -6,7 +6,8 @@ import ModuleWorkspace from './ModuleWorkspace.vue'
 import PdfSettingsPanel from './PdfSettingsPanel.vue'
 import { usePdfStore } from '../stores/pdf'
 import type { PdfOperation } from '../types/pdf'
-import type { UploadZoneConfig, WorkspaceQueueActions } from '../types/workspace'
+import type { UploadZoneConfig, WorkspaceQueueActions, WorkspaceTask } from '../types/workspace'
+import { estimatePdfOutputSize } from '../utils/estimate'
 import { IMAGE_ACCEPT, IMAGE_FORMATS, INPUT_FORMAT_ORDER } from '../utils/file'
 import { PDF_ACCEPT } from '../utils/pdf'
 
@@ -52,6 +53,12 @@ const actions: WorkspaceQueueActions = {
   removeTask: pdfStore.removeTask,
 }
 
+function estimateSize(task: WorkspaceTask): number | undefined {
+  // 仅 PDF 任务带有 files 字段；PDF 合并与图片转 PDF 可估算，其余操作返回 undefined
+  if (!('files' in task)) return undefined
+  return estimatePdfOutputSize(task)
+}
+
 function handleFiles(files: File[]): void {
   if (files.length === 0) return
   const currentOperation = operation.value
@@ -81,6 +88,7 @@ function handleFiles(files: File[]): void {
     zip-prefix="pdf-results"
     :note="NOTICE"
     :actions="actions"
+    :estimate-size="estimateSize"
     @files="handleFiles"
   >
     <PdfSettingsPanel @start="pdfStore.processQueue" />

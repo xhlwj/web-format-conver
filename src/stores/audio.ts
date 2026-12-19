@@ -16,6 +16,7 @@ import {
   getAudioInputMime,
   isSupportedAudioFile,
 } from '../utils/audio'
+import { probeAudioMeta } from '../utils/audioMeta'
 
 interface AudioState {
   format: AudioOutputFormat
@@ -58,7 +59,7 @@ export const useAudioStore = defineStore('audio', {
         }
         if (file.size >= AUDIO_LARGE_FILE_THRESHOLD) result.largeFiles.push(file.name)
         const inputFormat = getAudioInputFormat(file)
-        this.tasks.push({
+        const task: AudioTask = {
           id: createTaskId(),
           file,
           name: file.name,
@@ -68,10 +69,20 @@ export const useAudioStore = defineStore('audio', {
           progress: 0,
           addedAt: Date.now(),
           icon: 'lucide:audio-lines',
-        })
+        }
+        this.tasks.push(task)
+        // 异步读取时长 / 采样率，仅用于任务列表展示预估输出大小，不阻塞文件入队
+        void this.refreshAudioMeta(task)
         result.accepted += 1
       }
       return result
+    },
+
+    async refreshAudioMeta(task: AudioTask): Promise<void> {
+      const meta = await probeAudioMeta(task.file)
+      if (meta.duration !== undefined) task.sourceDuration = meta.duration
+      if (meta.sampleRate !== undefined) task.sourceSampleRate = meta.sampleRate
+      if (meta.channels !== undefined) task.sourceChannels = meta.channels
     },
 
     async processQueue(): Promise<void> {

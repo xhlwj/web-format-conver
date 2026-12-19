@@ -11,10 +11,13 @@ const props = withDefaults(defineProps<{
   isProcessing?: boolean
   emptyDescription?: string
   emptyHint?: string
+  /** 按当前设置实时估算输出大小（字节）；不传或返回 undefined 时不展示预估 */
+  estimateSize?: (task: WorkspaceTask) => number | undefined
 }>(), {
   isProcessing: false,
   emptyDescription: '还没有转换任务',
   emptyHint: '添加图片后，可在这里查看进度与下载结果',
+  estimateSize: undefined,
 })
 
 const emit = defineEmits<{
@@ -50,6 +53,21 @@ function sizeChangeText(task: WorkspaceTask): string {
   if (task.resultSize === undefined) return ''
   const change = getSizeChange(task.size, task.resultSize)
   return change >= 0 ? `减小 ${change}%` : `增大 ${Math.abs(change)}%`
+}
+
+const ESTIMATE_HINT = '根据当前格式与设置估算，实际大小以转换结果为准'
+
+/** 仅待处理 / 处理中的任务展示预估大小，完成后以实际 resultSize 为准。 */
+function estimateBytes(task: WorkspaceTask): number | undefined {
+  if (task.status !== 'pending' && task.status !== 'processing') return undefined
+  const value = props.estimateSize?.(task)
+  if (value === undefined || !Number.isFinite(value) || value <= 0) return undefined
+  return Math.round(value)
+}
+
+function estimateLabel(task: WorkspaceTask): string {
+  const value = estimateBytes(task)
+  return value === undefined ? '' : `预估约 ${formatBytes(value)}`
 }
 
 function previewSrc(task: WorkspaceTask): string {
@@ -118,8 +136,21 @@ function taskNote(task: WorkspaceTask): string {
               <span v-else class="file-icon"><Icon :icon="taskIcon(task)" width="21" /></span>
               <div class="file-names">
                 <strong :title="task.name">{{ task.name }}</strong>
-                <small :title="task.outputName">
+                <small class="file-output" :title="task.outputName">
                   {{ task.outputName ? `→ ${task.outputName}` : '等待应用当前功能设置' }}
+                </small>
+                <!-- 窄屏隐藏了“文件大小”列，这里补上原大小、预估与结果体积 -->
+                <small class="file-meta">
+                  <template v-if="task.resultSize !== undefined">
+                    原 {{ formatBytes(task.size) }} →
+                    <span
+                      class="file-meta-value"
+                      :class="{ increased: getSizeChange(task.size, task.resultSize) < 0 }"
+                    >{{ formatBytes(task.resultSize) }} · {{ sizeChangeText(task) }}</span>
+                  </template>
+                  <template v-else>
+                    原 {{ formatBytes(task.size) }}<template v-if="estimateLabel(task)"> · <span class="file-meta-value" :title="ESTIMATE_HINT">{{ estimateLabel(task) }}</span></template>
+                  </template>
                 </small>
               </div>
             </div>
@@ -128,6 +159,7 @@ function taskNote(task: WorkspaceTask): string {
               <small v-if="task.resultSize !== undefined" :class="{ increased: getSizeChange(task.size, task.resultSize) < 0 }">
                 → {{ formatBytes(task.resultSize) }} · {{ sizeChangeText(task) }}
               </small>
+              <small v-else-if="estimateLabel(task)" :title="ESTIMATE_HINT">{{ estimateLabel(task) }}</small>
             </div>
             <div class="progress-cell">
               <n-progress
@@ -136,8 +168,10 @@ function taskNote(task: WorkspaceTask): string {
                 :status="progressStatus(task)"
                 :height="6"
                 :border-radius="4"
-                :show-indicator="task.status !== 'pending'"
-              />
+                show-indicator
+              >
+                <span class="progress-percent" :class="`is-${progressStatus(task)}`">{{ Math.round(task.progress) }}%</span>
+              </n-progress>
             </div>
             <div class="status-cell">
               <n-tag size="small" round :bordered="false" :type="statusMeta[task.status].type">

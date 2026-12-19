@@ -20,12 +20,15 @@ const props = withDefaults(defineProps<{
   zipPrefix: string
   /** 底部内存提示，不传则不渲染 */
   note?: string
+  /** 按当前设置实时估算任务输出大小（字节）；返回 undefined 时不展示预估 */
+  estimateSize?: (task: WorkspaceTask) => number | undefined
   actions: WorkspaceQueueActions
 }>(), {
   uploadKey: undefined,
   emptyDescription: '还没有转换任务',
   emptyHint: '添加文件后，可在这里查看进度与下载结果',
   note: '',
+  estimateSize: undefined,
 })
 
 const emit = defineEmits<{ files: [files: File[]] }>()
@@ -56,34 +59,39 @@ async function handleDownloadAll(): Promise<void> {
 </script>
 
 <template>
-  <div class="module-workspace" :class="[`${variant}-workspace`, `module-workspace--${variant}`]">
-    <div class="workspace-grid">
-      <UploadZone
-        :key="uploadKey ?? variant"
-        :accept="upload.accept"
-        :icon="upload.icon"
-        :title="upload.title"
-        :active-title="upload.activeTitle"
-        :hint="upload.hint"
-        :formats="upload.formats"
-        :aria-label="upload.ariaLabel"
-        @files="emit('files', $event)"
-      />
-      <slot />
+  <div class="module-workspace" :class="[`${variant}-workspace`, `module-workspace--${variant}`, { 'has-tasks': tasks.length > 0 }]">
+    <UploadZone
+      :key="uploadKey ?? variant"
+      :accept="upload.accept"
+      :icon="upload.icon"
+      :title="upload.title"
+      :active-title="upload.activeTitle"
+      :hint="upload.hint"
+      :formats="upload.formats"
+      :aria-label="upload.ariaLabel"
+      @files="emit('files', $event)"
+    />
+
+    <!-- 移动端用外层容器做展开 / 收起过渡，任务列表出现时不会让下方设置面板突然跳动 -->
+    <div class="workspace-task-reveal" :class="{ 'is-open': tasks.length > 0 }">
+      <div class="workspace-task-reveal-inner">
+        <TaskList
+          :tasks="tasks"
+          :is-processing="isProcessing"
+          :is-zipping="isZipping"
+          :empty-description="emptyDescription"
+          :empty-hint="emptyHint"
+          :estimate-size="estimateSize"
+          @download="handleDownload"
+          @download-all="handleDownloadAll"
+          @clear="actions.clearTasks"
+          @retry="actions.retryTask"
+          @remove="actions.removeTask"
+        />
+      </div>
     </div>
 
-    <TaskList
-      :tasks="tasks"
-      :is-processing="isProcessing"
-      :is-zipping="isZipping"
-      :empty-description="emptyDescription"
-      :empty-hint="emptyHint"
-      @download="handleDownload"
-      @download-all="handleDownloadAll"
-      @clear="actions.clearTasks"
-      @retry="actions.retryTask"
-      @remove="actions.removeTask"
-    />
+    <slot />
 
     <p v-if="note" class="memory-note">
       {{ note }}

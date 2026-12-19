@@ -4,14 +4,14 @@ import { storeToRefs } from 'pinia'
 import AudioSettingsPanel from './AudioSettingsPanel.vue'
 import ModuleWorkspace from './ModuleWorkspace.vue'
 import { useAudioStore } from '../stores/audio'
-import type { UploadZoneConfig, WorkspaceQueueActions } from '../types/workspace'
+import type { AudioTask } from '../types/audio'
+import type { UploadZoneConfig, WorkspaceQueueActions, WorkspaceTask } from '../types/workspace'
 import { AUDIO_ACCEPT, AUDIO_FORMAT_CHIPS } from '../utils/audio'
+import { estimateAudioOutputSize } from '../utils/estimate'
 
 const audioStore = useAudioStore()
 const { tasks, isProcessing } = storeToRefs(audioStore)
 const message = useMessage()
-
-const NOTICE = '提示：音频转码全部在本地完成，首次转换会按需加载约 30 MB 的本地转码引擎；大文件或长音频会占用较高内存，请勿在转换期间刷新页面。不支持视频文件、加密音频与音频编辑。'
 
 const upload: UploadZoneConfig = {
   accept: AUDIO_ACCEPT,
@@ -27,6 +27,19 @@ const actions: WorkspaceQueueActions = {
   clearTasks: audioStore.clearTasks,
   retryTask: audioStore.retryTask,
   removeTask: audioStore.removeTask,
+}
+
+function estimateSize(task: WorkspaceTask): number | undefined {
+  if (!('file' in task)) return undefined
+  const audioTask = task as AudioTask
+  return estimateAudioOutputSize({
+    size: audioTask.size,
+    name: audioTask.name,
+    type: audioTask.type,
+    duration: audioTask.sourceDuration,
+    sampleRate: audioTask.sourceSampleRate,
+    channels: audioTask.sourceChannels,
+  }, audioStore.getOptions())
 }
 
 function handleFiles(files: File[]): void {
@@ -50,8 +63,8 @@ function handleFiles(files: File[]): void {
     empty-description="还没有音频任务"
     empty-hint="添加 MP3、WAV、OGG、AAC 等音频后，可在这里查看进度与下载结果"
     zip-prefix="audio-results"
-    :note="NOTICE"
     :actions="actions"
+    :estimate-size="estimateSize"
     @files="handleFiles"
   >
     <AudioSettingsPanel @start="audioStore.processQueue" />

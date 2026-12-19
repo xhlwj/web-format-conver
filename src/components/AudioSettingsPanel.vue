@@ -48,7 +48,7 @@ const helpText = computed(() => {
   return `保留原始采样率与声道，${meta.hint}`
 })
 
-const noticeText = '音频转换：支持 MP3、WAV、OGG、AAC 输出；首次转码会按需加载本地转码引擎，长音频需要等待，请勿关闭页面。'
+const noticeText = '音频转码全部在本地完成，首次转换会按需加载约 30 MB 的本地转码引擎,大文件或长音频会占用较高内存，请勿在转换期间刷新页面。不支持视频文件、加密音频与音频编辑。'
 
 const actionText = computed(() => {
   if (isProcessing.value) return '正在转码音频…'

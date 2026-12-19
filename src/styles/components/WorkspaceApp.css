@@ -22,7 +22,9 @@
 .converter-card {
   position: relative;
   padding: 20px 26px 26px;
+  /* overflow: clip 只裁剪不产生滚动容器，避免内部元素被程序化滚动后无法复位 */
   overflow: hidden;
+  overflow: clip;
   border-radius: 26px;
   background: var(--glass-sheen), var(--glass-bg);
   box-shadow: var(--shadow-card);
@@ -143,6 +145,25 @@
   }
 }
 
+/*
+ * 移动端 / 触屏设备：关闭持续扫光动画与大面积背景采样模糊（glass.css 中同步关闭），
+ * 用更实的浅色底保证可读性，避免低端机滚动时反复重绘整张卡片导致掉帧甚至卡死。
+ */
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .converter-card {
+    background: var(--glass-sheen), rgba(249, 252, 250, 0.78);
+  }
+
+  :global(html.dark .converter-card) {
+    background: var(--glass-sheen), rgba(14, 34, 29, 0.86);
+  }
+
+  .converter-card::after {
+    display: none;
+    animation: none;
+  }
+}
+
 @media (max-width: 850px) {
   .converter-card {
     padding: 14px 18px 20px;
@@ -156,15 +177,19 @@
 
 @media (max-width: 600px) {
   .main-content {
-    padding-bottom: 28px;
+    padding-bottom: 20px;
   }
 
   .converter-card {
-    border-radius: 20px;
-    padding: 12px 14px 18px;
+    border-radius: 18px;
+    padding: 10px 10px 14px;
   }
 
   .module-tabs {
-    margin-bottom: 18px;
+    margin-bottom: 12px;
+  }
+
+  .module-stage {
+    min-height: 0;
   }
 }

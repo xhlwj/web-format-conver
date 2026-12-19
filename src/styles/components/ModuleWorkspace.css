@@ -1,15 +1,40 @@
-.module-workspace .workspace-grid {
+/*
+ * 桌面端：上传区与设置面板双列并排，任务列表与底部提示占满整行。
+ * 移动端（≤800px）：改为真正的 flex 纵向弹性布局，DOM 顺序即展示顺序
+ * 「上传区 → 任务列表 → 设置面板 → 底部提示」，新增任务时列表在原位展开并带有过渡。
+ */
+.module-workspace {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
+  grid-template-areas:
+    'upload settings'
+    'tasks tasks'
+    'note note';
+  column-gap: 24px;
   align-items: stretch;
 }
 
 .module-workspace :deep(.upload-zone) {
+  grid-area: upload;
+  min-width: 0;
+}
+
+.module-workspace :deep(.settings-panel) {
+  grid-area: settings;
+  min-width: 0;
+}
+
+.workspace-task-reveal {
+  grid-area: tasks;
+  min-width: 0;
+}
+
+.workspace-task-reveal-inner {
   min-width: 0;
 }
 
 .memory-note {
+  grid-area: note;
   margin: 16px 4px 0;
   color: var(--text-muted);
   font-size: 10px;
@@ -22,37 +47,78 @@
 }
 
 @media (max-width: 800px) {
-  .module-workspace .workspace-grid {
-    grid-template-columns: 1fr;
-    gap: 20px;
+  .module-workspace {
+    --workspace-gap: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--workspace-gap);
   }
 
-  /* 单列布局下按最宽内容固定上传区高度，切换功能时下方设置面板不跳动（图片模块保持内容自适应） */
-  .module-workspace--pdf :deep(.upload-zone),
-  .module-workspace--office :deep(.upload-zone),
-  .module-workspace--audio :deep(.upload-zone) {
-    height: var(--module-upload-height);
-    min-height: var(--module-upload-height);
+  /* 防止部分移动浏览器把弹性子项压缩到小于内容高度 */
+  .module-workspace > * {
+    flex: 0 0 auto;
+    min-width: 0;
+    width: 100%;
   }
 
-  .module-workspace--pdf :deep(.upload-zone) {
-    --module-upload-height: 364px;
+  .module-workspace :deep(.upload-zone) {
+    height: auto;
+    min-height: 0;
   }
 
-  .module-workspace--office :deep(.upload-zone),
-  .module-workspace--audio :deep(.upload-zone) {
-    --module-upload-height: 332px;
+  /*
+   * 空任务列表在移动端不应占位；任务出现时从 0fr 展开到 1fr 并伴随淡入上浮，
+   * 下方设置面板被平滑推开，而不是瞬间跳动。
+   */
+  .workspace-task-reveal {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transform: translateY(-14px) scale(0.985);
+    transform-origin: 50% 0;
+    pointer-events: none;
+    /* 折叠时抵消 flex gap，避免上传区与设置面板之间出现双倍间距 */
+    margin-block: calc(var(--workspace-gap) / -2);
+    transition:
+      grid-template-rows 0.48s cubic-bezier(0.22, 1.12, 0.36, 1),
+      margin 0.48s cubic-bezier(0.22, 1.12, 0.36, 1),
+      opacity 0.3s ease,
+      transform 0.48s cubic-bezier(0.22, 1.12, 0.36, 1);
+  }
+
+  .workspace-task-reveal.is-open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    margin-block: 0;
+  }
+
+  .workspace-task-reveal-inner {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* 行内有阴影，展开后留出少量内边距避免被裁切 */
+  .workspace-task-reveal.is-open .workspace-task-reveal-inner {
+    padding: 2px 2px 8px;
+    margin: -2px -2px -8px;
+  }
+
+  .memory-note {
+    margin: 0 4px;
   }
 }
 
-@media (max-width: 420px) {
-  .module-workspace--pdf :deep(.upload-zone) {
-    --module-upload-height: 348px;
+@media (max-width: 600px) {
+  .module-workspace {
+    --workspace-gap: 12px;
   }
 }
 
-@media (max-width: 333px) {
-  .module-workspace--pdf :deep(.upload-zone) {
-    --module-upload-height: 384px;
+@media (prefers-reduced-motion: reduce) {
+  .workspace-task-reveal {
+    transition: none;
   }
 }

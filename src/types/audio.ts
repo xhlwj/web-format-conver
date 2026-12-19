@@ -19,6 +19,12 @@ export interface AudioTask extends TaskDisplayExtras {
   progress: number
   addedAt: number
   options?: AudioTaskOptions
+  /** 源音频时长（秒），由浏览器元数据探测得到，用于预估输出大小 */
+  sourceDuration?: number
+  /** 源音频采样率（WAV 输入可直接解析），用于预估 WAV 输出大小 */
+  sourceSampleRate?: number
+  /** 源音频声道数（WAV 输入可直接解析），用于预估 WAV 输出大小 */
+  sourceChannels?: number
   resultBlob?: Blob
   resultSize?: number
   resultUrl?: string

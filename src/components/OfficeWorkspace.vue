@@ -5,7 +5,8 @@ import { storeToRefs } from 'pinia'
 import ModuleWorkspace from './ModuleWorkspace.vue'
 import OfficeSettingsPanel from './OfficeSettingsPanel.vue'
 import { useOfficeStore } from '../stores/office'
-import type { UploadZoneConfig, WorkspaceQueueActions } from '../types/workspace'
+import type { UploadZoneConfig, WorkspaceQueueActions, WorkspaceTask } from '../types/workspace'
+import { estimateOfficeOutputSize } from '../utils/estimate'
 import { DOCX_ACCEPT, TABLE_ACCEPT, getTableSourceFormat } from '../utils/office'
 
 const officeStore = useOfficeStore()
@@ -41,6 +42,11 @@ const actions: WorkspaceQueueActions = {
   clearTasks: officeStore.clearTasks,
   retryTask: officeStore.retryTask,
   removeTask: officeStore.removeTask,
+}
+
+function estimateSize(task: WorkspaceTask): number | undefined {
+  if (!('file' in task)) return undefined
+  return estimateOfficeOutputSize(task.file, officeStore.getOptions(operation.value))
 }
 
 function handleFiles(files: File[]): void {
@@ -79,6 +85,7 @@ function handleFiles(files: File[]): void {
     zip-prefix="office-results"
     :note="NOTICE"
     :actions="actions"
+    :estimate-size="estimateSize"
     @files="handleFiles"
   >
     <OfficeSettingsPanel @start="officeStore.processQueue" />

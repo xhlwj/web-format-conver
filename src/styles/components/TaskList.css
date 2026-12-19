@@ -23,10 +23,18 @@
 .file-names strong, .file-names small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-names strong { font-size: 12px; line-height: 18px; font-weight: 550; }
 .file-names small { margin-top: 4px; color: var(--text-muted); font-size: 9px; line-height: 14px; }
+.file-names .file-meta { display: none; }
+.file-meta-value { color: var(--brand); font-weight: 600; }
+.file-meta-value.increased { color: #d69b35; }
 .size-cell > span { display: block; font-size: 11px; line-height: 18px; }
 .size-cell small { display: block; margin-top: 4px; color: var(--brand); font-size: 9px; line-height: 14px; white-space: nowrap; }
 .size-cell small.increased { color: #d69b35; }
 .progress-cell { min-width: 0; }
+.progress-cell :deep(.n-progress-custom-content) { min-width: 38px; text-align: right; }
+.progress-percent { display: inline-block; min-width: 34px; color: var(--text-muted); font-size: 11px; line-height: 16px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; text-align: right; }
+.progress-percent.is-info,
+.progress-percent.is-success { color: var(--brand); }
+.progress-percent.is-error { color: #d03050; }
 .progress-cell :deep(.n-progress-graph-line-rail) { background: rgba(12, 70, 55, 0.12); box-shadow: inset 0 1px 2px rgba(8, 60, 46, 0.14); }
 :global(html.dark .progress-cell .n-progress-graph-line-rail) { background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3); }
 .progress-cell :deep(.n-progress-graph-line-fill) { box-shadow: 0 0 10px rgba(20, 164, 130, 0.35); transition: width .42s cubic-bezier(.22, 1, .36, 1); }
@@ -55,14 +63,33 @@
   .status-cell { grid-column: 3; grid-row: 1; }
   .actions-cell { grid-column: 3; grid-row: 2; }
 }
+@media (max-width: 800px) {
+  /* 单列布局改由 ModuleWorkspace 的 flex gap 控制间距，去掉原有的上下留白 */
+  .task-section { margin-top: 0; padding-top: 0; }
+  .task-section-header { min-height: 30px; margin-bottom: 10px; }
+  .title-icon { width: 26px; height: 26px; border-radius: 9px; }
+  .task-title h2 { font-size: 14px; line-height: 20px; }
+  .task-table-body { gap: 8px; }
+  .empty-state { padding: 26px 14px 24px; }
+  /* 移动端任务行依次错峰弹出，列表出现时更有层次 */
+  .task-list-enter-active,
+  .task-list-move { transition: opacity .36s ease, transform .52s cubic-bezier(.22, 1.18, .36, 1), filter .36s ease; }
+}
 @media (max-width: 560px) {
-  .task-row { grid-template-columns: minmax(0, 1fr) auto; padding: 14px; gap: 12px; }
+  .task-row-wrap { border-radius: 14px; }
+  .task-row { grid-template-columns: minmax(0, 1fr) auto; min-height: 0; padding: 10px 12px; gap: 8px 10px; }
   .size-cell { display: none; }
   .status-cell { grid-column: 2; }
   .progress-cell { grid-column: 1 / 2; }
   .actions-cell { grid-column: 2; }
+  .file-cell { gap: 9px; }
+  .file-icon, .result-preview { flex-basis: 38px; width: 38px; height: 38px; border-radius: 11px; }
+  .file-names strong { font-size: 11.5px; line-height: 17px; }
+  .file-names small { margin-top: 2px; }
+  .file-names .file-meta { display: block; font-size: 9px; line-height: 13px; }
+  .progress-percent { min-width: 32px; font-size: 10px; }
   .success-summary { display: none; }
-  .task-footer { align-items: stretch; flex-direction: column; gap: 12px; padding: 14px; }
+  .task-footer { align-items: stretch; flex-direction: column; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; }
   .task-footer > span { line-height: 1.6; }
-  .error-message { margin-left: 14px; }
+  .error-message { margin: -2px 12px 10px 14px; }
 }

@@ -20,6 +20,13 @@
   box-shadow: var(--shadow-soft) !important;
 }
 
+/* 移动端顶栏更紧凑（54px），提示条下移避免与吸顶导航重叠 */
+@media (max-width: 600px) {
+  .n-message-container {
+    top: 62px !important;
+  }
+}
+
 /* 目标格式下拉固定在 8 项，取消 Naive 默认 7.6 行的内部滚动高度，保证最后一项完整可见。 */
 .n-base-select-menu .n-scrollbar,
 .n-base-select-menu .n-virtual-list {

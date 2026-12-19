@@ -130,8 +130,49 @@
 }
 
 @media (max-width: 600px) {
+  .site-header {
+    background: var(--glass-sheen), rgba(246, 251, 248, 0.97);
+  }
+
+  :global(html.dark .site-header) {
+    background: var(--glass-sheen), rgba(10, 26, 22, 0.97);
+  }
+
+  .header-inner {
+    height: 54px;
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    font-size: 18px;
+  }
+
+  .brand strong {
+    font-size: 15px;
+    line-height: 18px;
+  }
+
+  .brand small {
+    margin-top: 1px;
+    font-size: 7px;
+    line-height: 10px;
+  }
+
+  .header-actions {
+    gap: 8px;
+  }
+
   .github-pill {
-    padding: 0 11px;
+    gap: 5px;
+    height: 32px;
+    padding: 0 10px;
+    font-size: 11px;
   }
 }
 

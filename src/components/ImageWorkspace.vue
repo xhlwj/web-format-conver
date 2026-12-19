@@ -4,8 +4,10 @@ import { storeToRefs } from 'pinia'
 import ConversionPanel from './ConversionPanel.vue'
 import ModuleWorkspace from './ModuleWorkspace.vue'
 import { useConverterStore } from '../stores/converter'
-import type { UploadZoneConfig, WorkspaceQueueActions } from '../types/workspace'
-import { IMAGE_ACCEPT, IMAGE_FORMATS, INPUT_FORMAT_ORDER } from '../utils/file'
+import type { ImageConversionOptions } from '../types/converter'
+import type { UploadZoneConfig, WorkspaceQueueActions, WorkspaceTask } from '../types/workspace'
+import { estimateImageOutputSize } from '../utils/estimate'
+import { IMAGE_ACCEPT, IMAGE_FORMATS, INPUT_FORMAT_ORDER, getImageFormat } from '../utils/file'
 
 const store = useConverterStore()
 const { isProcessing } = storeToRefs(store)
@@ -25,6 +27,20 @@ const actions: WorkspaceQueueActions = {
   clearTasks: store.clearTasks,
   retryTask: store.retryTask,
   removeTask: store.removeTask,
+}
+
+// 在渲染时读取 store 设置，切换目标格式 / 压缩模式 / 质量后任务行的预估大小会同步刷新
+function estimateSize(task: WorkspaceTask): number | undefined {
+  if (!('file' in task)) return undefined
+  const options: ImageConversionOptions = {
+    operation: store.operationMode,
+    targetFormat: store.operationMode === 'convert'
+      ? store.targetFormat
+      : getImageFormat(task.file) ?? 'png',
+    compressionMode: store.operationMode === 'compress' ? store.compressionMode : 'lossless',
+    quality: store.operationMode === 'compress' ? store.quality : 100,
+  }
+  return estimateImageOutputSize(task.file, options)
 }
 
 function handleFiles(files: File[]): void {
@@ -49,6 +65,7 @@ function handleFiles(files: File[]): void {
     :is-processing="isProcessing"
     zip-prefix="converted-images"
     :actions="actions"
+    :estimate-size="estimateSize"
     @files="handleFiles"
   >
     <ConversionPanel @start="store.processQueue" />

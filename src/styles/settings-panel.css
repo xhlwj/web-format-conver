@@ -198,31 +198,99 @@
   min-width: 0;
 }
 
+/*
+ * 单列 / 移动端：取消桌面双列对齐用的固定高度槽位，所有内容按真实高度自然排布，
+ * 间距同步收紧，避免移动端出现大段空白。
+ */
+@media (max-width: 800px) {
+  .settings-panel {
+    min-height: 0;
+    padding-top: 0;
+  }
+
+  .settings-panel .panel-heading {
+    margin-bottom: 12px;
+  }
+
+  .settings-panel .panel-heading h2 {
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  .audio-setting-stage,
+  .office-setting-stage,
+  .pdf-setting-stage,
+  .setting-stage {
+    height: auto;
+    min-height: 0;
+  }
+
+  .settings-panel .glass-segmented.pdf-tools,
+  .settings-panel .glass-segmented.office-tools {
+    margin-bottom: 12px;
+  }
+
+  .field-label {
+    margin-bottom: 6px;
+  }
+
+  .setting-help {
+    margin-top: 5px;
+    font-size: 10.5px;
+    line-height: 17px;
+  }
+
+  .mode-notice-wrap,
+  .mode-notice-wrap--tall {
+    margin: 12px 0;
+    height: auto;
+    align-items: stretch;
+  }
+
+  .settings-panel .mode-notice {
+    --n-padding: 9px 11px !important;
+  }
+
+  .settings-panel .mode-notice,
+  .settings-panel .mode-notice .n-alert-body,
+  .settings-panel .mode-notice .n-alert-body__content {
+    font-size: 10.5px;
+    line-height: 1.65;
+  }
+
+  .settings-panel .queue-hint {
+    margin-top: 6px;
+  }
+
+  .settings-summary-card--compact {
+    height: auto;
+    min-height: 50px;
+    margin-bottom: 12px;
+    padding: 7px 12px;
+  }
+
+  .settings-summary-card--comfortable {
+    min-height: 0;
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .settings-summary-card--comfortable .mode-copy small {
+    margin-top: 2px;
+    font-size: 10px;
+    line-height: 16px;
+  }
+}
+
 @media (max-width: 480px) {
-  .audio-setting-stage {
-    --setting-stage-height: 196px;
-  }
-
-  .pdf-setting-stage {
-    --setting-stage-height: 174px;
-  }
-
   .audio-field-grid,
   .pdf-field-grid {
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: 8px;
   }
 }
 
 @media (max-width: 420px) {
-  .mode-notice-wrap {
-    height: 84px;
-  }
-
-  .mode-notice-wrap.mode-notice-wrap--tall {
-    height: 100px;
-  }
-
   /* 窄屏下拉框收紧左侧内边距，让选中文本多出 2px 显示空间 */
   .settings-panel .format-select .n-base-selection .n-base-selection-label {
     padding-left: 12px;

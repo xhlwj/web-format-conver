@@ -77,3 +77,39 @@
   font-size: 10px;
   line-height: 16px;
 }
+
+/*
+ * 移动端 / 单列：取消桌面为左右对齐预留的固定高度与隐藏的质量滑块槽位，
+ * 避免“格式转换”下出现大段空白；切换到有损压缩时滑块再按真实高度展开。
+ */
+@media (max-width: 800px) {
+  .operation-switch {
+    margin-bottom: 12px;
+  }
+
+  .quality-slot {
+    display: none;
+    height: auto;
+  }
+
+  .quality-slot.is-visible {
+    display: block;
+    margin-top: 12px;
+  }
+
+  .quality-slot-inner {
+    height: auto;
+  }
+
+  .quality-setting {
+    padding-top: 0;
+  }
+
+  .quality-label {
+    margin-bottom: 4px;
+  }
+
+  .quality-setting :deep(.n-slider) {
+    margin: 8px 0 6px;
+  }
+}
