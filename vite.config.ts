@@ -4,7 +4,9 @@ import UnoCSS from 'unocss/vite';
 
 // GitHub Pages 项目站点地址为 https://<user>.github.io/<repo>/，生产构建需要带上仓库名前缀；
 // 若后续绑定自定义域名并部署在根路径，把下方 BASE 改为 '/' 即可。
-const PAGES_BASE = '/';
+
+// const PAGES_BASE = '/';  //使用自定义域名开启此项
+const PAGES_BASE = '/web-format-conver/'; //使用自定义域名需要删除此项
 
 export default defineConfig(({ command }) => ({
   base: command === 'build' ? PAGES_BASE : '/',
