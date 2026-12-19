@@ -8,8 +8,9 @@ import UnoCSS from 'unocss/vite';
 // const PAGES_BASE = '/';  //使用自定义域名开启此项
 const PAGES_BASE = '/web-format-conver/'; //使用自定义域名需要删除此项
 
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? PAGES_BASE : '/',
+export default defineConfig(({ command, isPreview }) => ({
+  // 本地 npm run preview 预览的是生产构建产物，同样需要带上 PAGES_BASE
+  base: command === 'build' || isPreview ? PAGES_BASE : '/',
   plugins: [vue(), UnoCSS()],
   server: {
     host: '0.0.0.0',

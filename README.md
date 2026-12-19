@@ -52,7 +52,9 @@ npm run preview    # 预览生产构建
 
 ## 部署
 
-两种方式都从 `main` 分支自动构建发布，按需二选一（也可同时保留）。GitHub Pages 配置简单、单文件上限高，`ffmpeg-core.wasm` 可直接随站点发布；Cloudflare 的静态资源单文件上限为 25 MiB，需要把 ffmpeg 核心运行时单独放到 R2。
+两种方式都从 `main` 分支自动构建发布，按需二选一（也可同时保留）。GitHub Pages 配置简单、单文件上限高；Cloudflare 的静态资源单文件上限为 25 MiB，需要把 ffmpeg 核心运行时单独放到 R2。
+
+> **关于 ffmpeg 核心运行时（约 31 MB）**：仓库的 `.env.production` 已将 `VITE_FFMPEG_CORE_BASE` 指向 npmmirror CDN（版本与 `@ffmpeg/core@0.12.10` 一致），构建时不再把 `ffmpeg-core.js` / `ffmpeg-core.wasm` 打进 `dist`。原因：GitHub Pages 在大陆网络下下载大文件极慢（实测约 20 KB/s，32 MB 需要约 25–30 分钟），音频转码会长时间卡在“正在转码音频…”；npmmirror CDN 实测约 2 MB/s，首次加载约 6–15 秒。如希望完全自托管，把 `.env.production` 的地址改为自己的 R2 公共域名即可（见方式二）。
 
 ### 方式一：GitHub Actions + GitHub Pages
 
@@ -67,15 +69,15 @@ npm run preview    # 预览生产构建
 `vite.config.ts` 中的生产构建前缀：
 
 ```ts
-const PAGES_BASE = '/'
+const PAGES_BASE = '/web-format-conver/' // 当前仓库使用默认项目站点
 ```
 
 | 访问方式 | `PAGES_BASE` |
 | --- | --- |
-| 自定义域名根路径（当前仓库：`https://formatconver.us.ci`） | `'/'` |
-| 默认项目站点 `https://<用户名>.github.io/web-format-conver/` | `'/web-format-conver/'` |
+| 默认项目站点 `https://<用户名>.github.io/web-format-conver/`（当前） | `'/web-format-conver/'` |
+| 自定义域名根路径（如 `https://formatconver.us.ci`） | `'/'` |
 
-本地 `npm run dev` 开发服务始终挂在 `'/'`，不受该配置影响。
+本地 `npm run dev` 开发服务始终挂在 `'/'`；`npm run preview` 预览生产构建时同样使用 `PAGES_BASE`（访问 `http://localhost:4173/web-format-conver/`）。
 
 #### 3. （可选）绑定自定义域名
 
@@ -91,13 +93,15 @@ git push origin main
 
 #### 5. 验证
 
-工作流中 `build` 与 `deploy` 两个 job 均变绿后，在部署记录或 Actions 运行页可以看到站点地址。打开站点，开发者工具 Network 确认 `/assets/*`、`/ffmpeg/ffmpeg-core.wasm` 返回 200，音频转码正常。
+工作流中 `build` 与 `deploy` 两个 job 均变绿后，在部署记录或 Actions 运行页可以看到站点地址。打开站点，开发者工具 Network 确认 `/web-format-conver/assets/*`、`/web-format-conver/ffmpeg/worker.js` 返回 200；首次音频转码时 `ffmpeg-core.js` / `ffmpeg-core.wasm` 从 `.env.production` 配置的 CDN（默认 npmmirror）返回 200，转码正常。
 
 #### 常见问题
 
 - **`Get Pages site failed` / `HttpError: Not Found`**：Pages 未开启，或 Source 不是 `GitHub Actions`。按第 1 步开启后，在 Actions 页点 **Re-run all jobs**。给 `configure-pages` 传 `enablement: true` 无法解决：自动的 `GITHUB_TOKEN` 没有仓库管理权限，不能代你创建 Pages 站点。
 - **`Node.js 20 is deprecated` 警告**：工作流已升级到支持 Node 24 的版本：`actions/checkout@v7`、`actions/setup-node@v6`（Node 24）、`actions/configure-pages@v6`、`actions/upload-pages-artifact@v5`、`actions/deploy-pages@v5`。
 - **页面白屏、资源 404**：`PAGES_BASE` 与实际访问地址不匹配。项目站点访问 `https://<用户名>.github.io/web-format-conver/` 时必须为 `/web-format-conver/`；自定义域名根路径时为 `/`。
+- **音频转换一直卡在“正在转码音频…”（进度 4% 左右）**：引擎 `ffmpeg-core.wasm`（30.7 MB）来自同源 GitHub Pages 时，大陆网络下载极慢导致长时间处于加载引擎阶段。确认 `.env.production` 中已配置 `VITE_FFMPEG_CORE_BASE`（仓库默认已指向 npmmirror CDN），或改用自有 R2 / 自定义域名；重新推送触发构建后再试。
+- **本地 `npm run preview` 打不开页面 / 资源 404**：访问地址需带 `PAGES_BASE` 前缀，即 `http://localhost:4173/web-format-conver/`。
 
 ### 方式二：Cloudflare Workers + R2
 
@@ -147,7 +151,7 @@ npx wrangler r2 bucket cors list web-format-conver-assets   # 核对
 
 #### 3. 配置核心运行时地址
 
-在 Cloudflare 项目的**构建环境变量**中配置，或本地在项目根目录新建 `.env.production`：
+仓库已提交的 `.env.production` 默认把 `VITE_FFMPEG_CORE_BASE` 指向 npmmirror CDN（可直接使用，无需改动）；若要用自己的 R2，在 Cloudflare 项目的**构建环境变量**中覆盖为：
 
 ```env
 VITE_FFMPEG_CORE_BASE=https://pub-xxxxxxxx.r2.dev/ffmpeg
@@ -155,7 +159,7 @@ VITE_FFMPEG_CORE_BASE=https://pub-xxxxxxxx.r2.dev/ffmpeg
 
 末尾是否带 `/` 均可。构建时 `scripts/prepare-ffmpeg-assets.mjs` 检测到该变量后，只会同步 `worker.js / const.js / errors.js / utils.js` 到 `public/ffmpeg` 并清理旧的 `ffmpeg-core.*`，不再把 30.7 MB 的 wasm 打进 `dist`；浏览器端 `src/services/audioConverter.ts` 从该地址加载 `coreURL` / `wasmURL`，`classWorkerURL` 仍保持同源。未配置该变量时行为与原来一致，全部从同源 `/ffmpeg/` 加载。
 
-> 若同时保留 GitHub Pages 部署，建议用 Cloudflare 构建环境变量而不是提交 `.env.production`，否则 Pages 的构建也会读取它、改为从 R2 加载。
+> 由于 `.env.production` 已提交，GitHub Pages 与 Cloudflare 两种部署共用同一个 `VITE_FFMPEG_CORE_BASE`；如果只想让 Cloudflare 走 R2，请在 Cloudflare 构建环境变量里覆盖（构建环境变量优先级高于 `.env.production`）。
 
 #### 4. 连接仓库并部署
 
@@ -248,5 +252,5 @@ scripts/
 
 - **无后端、无上传**：所有处理在当前页面内存中完成，刷新或关闭页面后任务与结果清空，请及时下载。
 - 大文件内存占用高，浏览器卡顿时请减少批量数量；处理期间请勿刷新页面。
-- 文件不上传，但首次音频转码会从当前站点加载本地 `ffmpeg-core.wasm`，不请求第三方 CDN。
+- 文件不上传；首次音频转码会按需下载公开的 `ffmpeg-core.js` / `ffmpeg-core.wasm` 转码引擎（约 31 MB）：默认从 `.env.production` 配置的 `VITE_FFMPEG_CORE_BASE`（当前为 npmmirror CDN 镜像）加载，未配置时从当前站点同源加载，不会上传任何用户文件。
 - 各模块的格式限制与降级策略见上方「模块说明」。
