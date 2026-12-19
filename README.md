@@ -44,7 +44,7 @@ npm test           # 单元测试
 npm run preview    # 预览生产构建
 ```
 
-`dist/` 为纯静态文件，可直接部署到 Vercel、GitHub Pages 或任意静态托管；下文给出 GitHub Pages 的完整自动部署流程。
+`dist/` 为纯静态文件，可直接部署到 Vercel、GitHub Pages、Cloudflare Pages 或任意静态托管；下文给出 GitHub Pages 与 Cloudflare Pages 同时部署的完整说明（同一份代码、同一个 `main` 分支，可同时启用）。
 
 > **音频运行时**：`ffmpeg-core.wasm`（约 31 MB）不纳入版本管理。`dev` / `build` 前会自动通过 `scripts/prepare-ffmpeg-assets.mjs` 从 `node_modules` 同步到 `public/ffmpeg/`；也可手动执行 `npm run prepare:ffmpeg`。首次转码时才按需加载，不占用首屏体积。
 
@@ -52,9 +52,17 @@ npm run preview    # 预览生产构建
 
 ## 部署
 
-推送到 `main` 分支后由 GitHub Actions 自动构建并发布到 GitHub Pages。
+推送到 `main` 分支后会同时触发 GitHub Actions（发布到 GitHub Pages）和 Cloudflare Pages 的 Git 集成构建。两个站点的访问路径前缀不同，通过构建环境变量 `VITE_BASE_PATH` 区分：
 
-> **关于 ffmpeg 核心运行时（约 31 MB）**：仓库的 `.env.production` 已将 `VITE_FFMPEG_CORE_BASE` 指向 npmmirror CDN（版本与 `@ffmpeg/core@0.12.10` 一致），构建时不再把 `ffmpeg-core.js` / `ffmpeg-core.wasm` 打进 `dist`。原因：GitHub Pages 在大陆网络下下载大文件极慢（实测约 20 KB/s，32 MB 需要约 25–30 分钟），音频转码会长时间卡在“正在转码音频…”；npmmirror CDN 实测约 2 MB/s，首次加载约 6–15 秒。如需更换 CDN 地址，修改 `.env.production` 中的 `VITE_FFMPEG_CORE_BASE` 即可。
+| 站点 | 访问地址 | `VITE_BASE_PATH` | 在哪里设置 |
+| --- | --- | --- | --- |
+| Cloudflare Pages | `https://web-format-conver.pages.dev/`（根路径） | 不设置（默认 `/`） | 无需设置；也可在 Cloudflare 项目环境变量里显式写 `/` |
+| GitHub Pages | `https://<用户名>.github.io/web-format-conver/`（子路径） | `/web-format-conver/` | `.github/workflows/deploy.yml` 的 `Build` 步骤 `env` |
+| 任一站点绑定了自定义域名根路径 | `https://你的域名/` | 不设置或 `/` | 若该站点是 GitHub Pages，把工作流里的 `VITE_BASE_PATH` 改为 `/` 或删掉该 env |
+
+本地 `npm run dev` 始终挂在 `/`；`npm run preview` 使用当前 `VITE_BASE_PATH`（默认 `http://localhost:4173/`，设置为 `/web-format-conver/` 后为 `http://localhost:4173/web-format-conver/`）。
+
+> **关于 ffmpeg 核心运行时（约 31 MB）**：仓库的 `.env.production` 已将 `VITE_FFMPEG_CORE_BASE` 指向 npmmirror CDN（版本与 `@ffmpeg/core@0.12.10` 一致），构建时只把 `worker.js / const.js / errors.js / utils.js` 四个轻量文件放进 `dist/ffmpeg`，不再把 `ffmpeg-core.js` / `ffmpeg-core.wasm` 打进 `dist`，两个站点共用同一个 CDN 地址。原因：GitHub Pages 在大陆网络下下载大文件极慢（实测约 20 KB/s，32 MB 需要约 25–30 分钟），音频转码会长时间卡在“正在转码音频…”；npmmirror CDN 实测约 2 MB/s，首次加载约 6–15 秒；同时 30.7 MiB 的 wasm 也超过 Cloudflare Pages 单文件 25 MiB 的上限。如需更换 CDN 地址，修改 `.env.production` 中的 `VITE_FFMPEG_CORE_BASE` 即可；**不要在部署平台的环境变量里把它设为空值**，空字符串会覆盖 `.env.production`，导致大文件被重新打包进 `dist`。
 
 ### GitHub Actions + GitHub Pages
 
@@ -66,18 +74,24 @@ npm run preview    # 预览生产构建
 
 #### 2. 确认 base 路径
 
-`vite.config.ts` 中的生产构建前缀：
+`vite.config.ts` 通过 `VITE_BASE_PATH` 环境变量决定生产构建前缀，未设置时默认为 `/`：
 
 ```ts
-const PAGES_BASE = '/web-format-conver/'; // 当前仓库使用默认项目站点
+const env = loadEnv(mode, '.', 'VITE_');
+const pagesBase = env.VITE_BASE_PATH?.trim() || '/';
 ```
 
-| 访问方式                                                             | `PAGES_BASE`            |
-| -------------------------------------------------------------------- | ----------------------- |
-| 默认项目站点 `https://<用户名>.github.io/web-format-conver/`（当前） | `'/web-format-conver/'` |
-| 自定义域名根路径（如 `https://formatconver.us.ci`）                  | `'/'`                   |
+GitHub Pages 默认项目站点 `https://<用户名>.github.io/web-format-conver/` 必须在构建时设置 `VITE_BASE_PATH=/web-format-conver/`，工作流 `.github/workflows/deploy.yml` 的 `Build` 步骤已配置：
 
-本地 `npm run dev` 开发服务始终挂在 `'/'`；`npm run preview` 预览生产构建时同样使用 `PAGES_BASE`（访问 `http://localhost:4173/web-format-conver/`）。
+```yaml
+      - name: Build
+        env:
+          # GitHub Pages 为项目子路径站点（https://<user>.github.io/web-format-conver/）
+          VITE_BASE_PATH: /web-format-conver/
+        run: npm run build
+```
+
+若 GitHub Pages 改为自定义域名根路径，把该值改为 `/` 或删除该 `env` 即可。
 
 #### 3. （可选）绑定自定义域名
 
@@ -99,9 +113,42 @@ git push origin main
 
 - **`Get Pages site failed` / `HttpError: Not Found`**：Pages 未开启，或 Source 不是 `GitHub Actions`。按第 1 步开启后，在 Actions 页点 **Re-run all jobs**。给 `configure-pages` 传 `enablement: true` 无法解决：自动的 `GITHUB_TOKEN` 没有仓库管理权限，不能代你创建 Pages 站点。
 - **`Node.js 20 is deprecated` 警告**：工作流已升级到支持 Node 24 的版本：`actions/checkout@v7`、`actions/setup-node@v6`（Node 24）、`actions/configure-pages@v6`、`actions/upload-pages-artifact@v5`、`actions/deploy-pages@v5`。
-- **页面白屏、资源 404**：`PAGES_BASE` 与实际访问地址不匹配。项目站点访问 `https://<用户名>.github.io/web-format-conver/` 时必须为 `/web-format-conver/`；自定义域名根路径时为 `/`。
-- **音频转换一直卡在“正在转码音频…”（进度 4% 左右）**：引擎 `ffmpeg-core.wasm`（30.7 MB）来自同源 GitHub Pages 时，大陆网络下载极慢导致长时间处于加载引擎阶段。确认 `.env.production` 中已配置 `VITE_FFMPEG_CORE_BASE`（仓库默认已指向 npmmirror CDN）；重新推送触发构建后再试。
-- **本地 `npm run preview` 打不开页面 / 资源 404**：访问地址需带 `PAGES_BASE` 前缀，即 `http://localhost:4173/web-format-conver/`。
+- **页面白屏、资源 404**：构建前缀与实际访问地址不匹配。项目站点访问 `https://<用户名>.github.io/web-format-conver/` 时必须设置 `VITE_BASE_PATH=/web-format-conver/`；自定义域名根路径或 Cloudflare Pages 的 `*.pages.dev` 地址应为 `/`（不设置或设为 `/`）。
+- **音频转换一直卡在“正在转码音频…”（进度 4% 左右）**：引擎 `ffmpeg-core.wasm`（30.7 MB）来自同源静态托管时，大陆网络下载极慢导致长时间处于加载引擎阶段。确认 `.env.production` 中已配置 `VITE_FFMPEG_CORE_BASE`（仓库默认已指向 npmmirror CDN），且部署平台没有用空值覆盖它；重新推送触发构建后再试。
+- **本地 `npm run preview` 打不开页面 / 资源 404**：访问地址需带当前 `VITE_BASE_PATH` 前缀，默认是 `http://localhost:4173/`，设置为 `/web-format-conver/` 时是 `http://localhost:4173/web-format-conver/`。
+
+### Cloudflare Pages（与 GitHub Pages 同时部署）
+
+Cloudflare Pages 的 Git 集成与上述 GitHub Actions 互不影响，推送到 `main` 时两边各自构建、各自发布。Cloudflare Pages 的默认域名 `https://web-format-conver.pages.dev/` 是根路径，**不需要设置 `VITE_BASE_PATH`**（默认即 `/`）。
+
+#### 1. 创建 Pages 项目
+
+Cloudflare Dashboard → **Workers & Pages → Create → Pages → Connect to Git**，授权后选择仓库与本项目的 `main` 分支。
+
+| 配置项 | 值 |
+| --- | --- |
+| Framework preset | `Vue`（或 `None`） |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Root directory | 留空 |
+
+#### 2. 环境变量
+
+在 **Settings → Variables and Secrets**（Production 与 Preview 两个环境都加）：
+
+| 变量名 | 值 | 说明 |
+| --- | --- | --- |
+| `NODE_VERSION` | `22` 或 `24` | 项目要求 Node ≥ 20.19（`vite` 6 要求），不设置可能因旧版 Node 构建失败 |
+
+无需配置 `VITE_FFMPEG_CORE_BASE`（沿用 `.env.production` 中的 npmmirror CDN）。若为了明确而添加，必须填写完整 CDN 地址，**不能留空**。也无需添加 `wrangler.jsonc`，本项目按纯静态站点托管，`dist/` 中单个文件最大约 3.4 MB，远低于 25 MiB 上限。
+
+#### 3. 触发与验证
+
+保存后首次自动部署；之后每次推送 `main` 自动重新构建，其他分支生成预览地址。打开 `https://web-format-conver.pages.dev/`，在 Network 中确认：
+
+- `/assets/*`、`/ffmpeg/worker.js` 返回 200（根路径，没有 `/web-format-conver/` 前缀）；
+- 构建日志出现 `[ffmpeg] 核心运行时将从 https://cdn.npmmirror.com/... 加载`；
+- 首次音频转码时 `ffmpeg-core.js` / `ffmpeg-core.wasm` 从 npmmirror 返回 200。
 
 ---
 

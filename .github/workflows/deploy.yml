@@ -32,6 +32,9 @@ jobs:
         run: npm ci
 
       - name: Build
+        env:
+          # GitHub Pages 为项目子路径站点（https://<user>.github.io/web-format-conver/）
+          VITE_BASE_PATH: /web-format-conver/
         run: npm run build
 
       - name: Configure Pages
