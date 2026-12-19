@@ -1,10 +1,10 @@
-import { defineConfig } from 'vitest/config'
-import vue from '@vitejs/plugin-vue'
-import UnoCSS from 'unocss/vite'
+import { defineConfig } from 'vitest/config';
+import vue from '@vitejs/plugin-vue';
+import UnoCSS from 'unocss/vite';
 
 // GitHub Pages 项目站点地址为 https://<user>.github.io/<repo>/，生产构建需要带上仓库名前缀；
 // 若后续绑定自定义域名并部署在根路径，把下方 BASE 改为 '/' 即可。
-const PAGES_BASE = '/web-format-conver/'
+const PAGES_BASE = '/';
 
 export default defineConfig(({ command }) => ({
   base: command === 'build' ? PAGES_BASE : '/',
@@ -31,4 +31,4 @@ export default defineConfig(({ command }) => ({
     environment: 'node',
     include: ['src/tests/**/*.spec.ts'],
   },
-}))
+}));
