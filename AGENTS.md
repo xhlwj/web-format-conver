@@ -16,7 +16,7 @@
 
 | 分类     | 技术                                                                                                           |
 | -------- | -------------------------------------------------------------------------------------------------------------- |
-| 核心     | Vue 3（`<script setup>`）· TypeScript 5.7（`strict`）· Vite 6 · Pinia 2 · Naive UI 2 · UnoCSS · `@iconify/vue` |
+| 核心     | Vue 3（`<script setup>`）· TypeScript 5.7（`strict`）· Vite 6 · Pinia 2 · Naive UI 2 · `@iconify/vue` |
 | 测试     | Vitest 3（`environment: node`，用例位于 `src/tests/*.spec.ts`）                                                |
 | 图片     | `@jsquash/avif`（按需 WASM）· `gifenc` · `utif` · `heic-to`（按需 WASM）                                       |
 | PDF      | `pdf-lib`（生成/合并/拆分）· `pdfjs-dist`（渲染）                                                              |
@@ -45,20 +45,19 @@ web-format-conver/
 ├── src/
 │   ├── assets/                     # 构建期静态资源（如 glass-map.png）
 │   ├── components/                 # 页面外壳、四个模块工作区 / 设置面板、公共组件
-│   ├── composables/                # 组合式逻辑（useTheme）
+│   ├── composables/                # 组合式逻辑（useTheme、useWorkspaceUpload 等）
 │   ├── services/                   # 计算入口封装：image / pdf / office / audio Converter
-│   ├── stores/                     # Pinia 任务队列：converter(图片) / pdf / office / audio
+│   ├── stores/                     # Pinia 任务队列：converter(图片) / pdf / office / audio + taskQueue 公共执行器
 │   ├── styles/                     # 样式与业务解耦：tokens / base / glass / transitions 等 + components/*.css
-│   ├── types/                      # 任务、选项、Worker 消息、工作区公共类型
-│   ├── utils/                      # 格式元信息、文件校验、编解码辅助、错误文案、下载工具
-│   ├── workers/                    # image / pdf / officeTable / docx 四个 Web Worker
+│   ├── types/                      # task.ts 公共基础类型、各模块任务 / 选项 / Worker 消息类型
+│   ├── utils/                      # 格式元信息、文件校验、错误归一化、ZIP 打包、编解码辅助、下载工具
+│   ├── workers/                    # image / pdf / officeTable / docx 四个 Web Worker（含 PDF 渲染与图片预处理）
 │   ├── tests/                      # Vitest 单元测试
 │   ├── App.vue                     # 根组件（主题与 Naive UI Provider）
 │   ├── main.ts                     # 应用入口与 Naive UI 组件注册
 │   └── style.css                   # 全局样式入口
 ├── index.html
 ├── vite.config.ts                  # Vite / Vitest 配置
-├── uno.config.ts                   # UnoCSS 配置（presets、品牌色、shortcuts）
 ├── tsconfig.json
 ├── package.json
 └── README.md                       # 用户文档与部署说明（单一事实来源）
@@ -68,10 +67,10 @@ web-format-conver/
 
 - `components/`：只做展示、交互与轻量编排；不直接做大文件编解码。
 - `stores/`：管理四个模块各自独立的选项与任务队列（添加 / 串行处理 / 重试 / 移除 / 清空）。
-- `services/`：模块计算入口，负责创建和回收 Worker / ffmpeg 引擎，统一错误文案。
-- `workers/`：承载图片、PDF、表格、DOCX 的重计算；音频由 ffmpeg.wasm 在其自带 Worker 中执行。
-- `utils/`：纯函数与格式元信息，可被组件、store、worker 共同引用，也是单元测试的主要对象。
-- `types/`：跨层共享的类型；Worker 请求 / 响应使用可判别联合类型。
+- `services/`：模块计算入口，负责创建和回收 Worker / ffmpeg 引擎；Worker 只回传原始错误或带上下文的中文错误，由 store 统一调用 `utils/` 的 `get*ErrorMessage` 归一化。
+- `workers/`：承载图片、PDF、表格、DOCX 的重计算（含 PDF 转图片渲染与图片转 PDF 预处理）；音频由 ffmpeg.wasm 在其自带 Worker 中执行。
+- `utils/`：纯函数与格式元信息，可被组件、store、worker 共同引用，也是单元测试的主要对象；`utils/error.ts` 提供统一错误识别与兜底工具。
+- `types/`：跨层共享的类型放 `types/task.ts`，Worker 请求 / 响应使用可判别联合类型；任务联合类型通过 `module` 判别字段收窄。
 
 ---
 
@@ -99,15 +98,16 @@ web-format-conver/
 ## 5. 架构约定
 
 1. **纯本地处理**：任何格式转换、解析、压缩都必须在浏览器内完成；不得引入服务端接口或云端转换作为功能依赖。
-2. **重计算进 Worker**：图片、PDF、表格、DOCX 的重计算通过 `src/workers/*.worker.ts` 执行；音频通过 `ffmpeg.wasm` 执行。不要在组件或主线程里直接对整文件做同步重计算。
+2. **重计算进 Worker**：图片、PDF（含 PDF 转图片页面渲染、图片转 PDF 解码预处理）、表格、DOCX 的重计算通过 `src/workers/*.worker.ts` 执行；音频通过 `ffmpeg.wasm` 执行。不要在组件或主线程里直接对整文件做同步重计算。
 3. **Worker 生命周期**：Worker 实例按任务创建，任务结束（成功或失败）后必须 `terminate()`；消息协议类型定义在 `src/types/` 中；Worker 内不要访问 DOM。
-4. **任务队列独立**：图片（`stores/converter.ts`）、PDF（`stores/pdf.ts`）、办公文档（`stores/office.ts`）、音频（`stores/audio.ts`）四条队列相互独立，队列操作需符合 `WorkspaceQueueActions`（`clearTasks` / `retryTask` / `removeTask`），不要合并队列或改动对外行为（除非需求明确要求）。
+4. **任务队列独立**：图片（`stores/converter.ts`）、PDF（`stores/pdf.ts`）、办公文档（`stores/office.ts`）、音频（`stores/audio.ts`）四条队列相互独立，串行执行与 Object URL 回收统一复用 `stores/taskQueue.ts`；队列操作需符合 `WorkspaceQueueActions`（`clearTasks` / `retryTask` / `removeTask`），不要合并队列或改动对外行为（除非需求明确要求）。`operation` 既是当前功能视图也是任务分区键，功能切换统一走 `setOperation`，处理中锁定；上传入队与提示统一走 `composables/useWorkspaceUpload.ts`。
 5. **资源回收**：任务结果使用 `URL.createObjectURL` 时，在重试、移除、清空、覆盖结果前必须 `revokeObjectURL`；ffmpeg 虚拟文件系统中的临时文件在 `finally` 中清理，避免内存泄漏。
 6. **格式元信息集中**：模块的输入格式表、输出格式表、质量档位、`*_ACCEPT`、`*_OUTPUT_META`、`*_ORDER` 等常量统一放在 `src/utils/<module>.ts`，组件与 store 通过引用常量渲染，不要在多处散落硬编码格式列表。
-7. **错误文案统一**：面向用户的提示与错误信息一律为中文；底层库或 ffmpeg 的英文错误在 `services/` / `utils/` 的 `get*ErrorMessage`、`describe*Failure` 等函数中转换为可读中文，不要把英文原始日志直接抛给用户。
+7. **错误文案统一**：面向用户的提示与错误信息一律为中文；底层库或 ffmpeg 的英文错误统一在 `utils/error.ts` 与 `utils/<module>.ts` 的 `get*ErrorMessage`、`describe*Failure` 中转换为可读中文，由 store 在 catch 边界归一化一次，不要把英文原始日志直接抛给用户。
 8. **输出文件不覆盖原文件**：输出文件名统一走现有工具（如 `getOutputName`、`getAudioOutputName`、各模块的 `get*OutputName`），保持与源文件名区分。
 9. **公共 UI 复用**：四个工作区共用 `ModuleWorkspace`、`UploadZone`、`TaskList`、`SettingsPanel` 等组件；新增模块或改版优先复用公共组件，不要复制粘贴再分叉。
 10. **新增依赖需谨慎**：优先使用已有依赖或纯函数实现；确需新增时说明理由，体积较大或带 WASM 的依赖必须在 Worker 中**动态 `import()`** 按需加载，避免进入首屏主包。
+11. **最小改动范围**：新增或修改功能时，只改动该功能必须涉及的相关代码，不要改动其他无关代码；不做顺手重构、格式化或无关清理。
 
 ---
 
@@ -132,8 +132,8 @@ web-format-conver/
 
 ### 6.3 样式
 
-- 优先使用 UnoCSS 工具类与 `uno.config.ts` 中已定义的 `shortcuts`（如 `surface-card`、`muted-text`）以及品牌色 token。
-- 颜色、阴影、圆角、间距等优先引用 `src/styles/tokens.css` 中的 CSS 变量（`--brand`、`--glass-*`、`--shadow-*` 等），新颜色如需固定复用，先加到 tokens。
+- 样式统一使用手写 CSS（项目不引入原子化 CSS 框架）；颜色、阴影、圆角、间距优先引用 `src/styles/tokens.css` 中的 CSS 变量（`--brand`、`--glass-*`、`--shadow-*` 等），新颜色如需固定复用先加到 tokens。
+- 多模块共用的面板外壳与字段布局放 `src/styles/settings-panel.css`；只被单一组件使用的样式放 `src/styles/components/<组件名>.css` 并通过 scoped 引入，不要写进全局面板样式。
 - 公共面板样式在 `src/styles/settings-panel.css`；只在单一组件使用的样式放 `src/styles/components/`。
 - 注意移动端与窄屏适配，保留已有响应式断点策略；交互元素保留 `aria-*` 无障碍属性。
 
@@ -192,7 +192,8 @@ web-format-conver/
 
 - [ ] 功能在浏览器本地完成，没有新增数据外发或第三方脚本。
 - [ ] 分层正确：展示在组件，状态在 store，重计算在 Worker / ffmpeg，格式规则与错误文案在 utils / services。
-- [ ] 新增的 Naive UI 组件已在 `src/main.ts` 注册；样式放在规定位置并复用 tokens / UnoCSS。
+- [ ] 新增的 Naive UI 组件已在 `src/main.ts` 注册；样式放在规定位置并复用 tokens。
+- [ ] 错误归一化只在 store 边界做一次，Worker / service 未重复翻译错误。
 - [ ] 用户可见提示与报错为中文，未直接暴露英文底层日志。
 - [ ] 源文件不被覆盖；Object URL、Worker、ffmpeg 临时文件已正确清理。
 - [ ] `npm test` 通过；`npm run build` 通过；如涉及构建前缀或部署，已验证对应站点的资源前缀。

@@ -1,10 +1,12 @@
 import * as XLSX from 'xlsx'
 import type { OfficeTableFormat, OfficeTableSourceFormat } from '../types/office'
+import { toArrayBuffer } from './binary'
 import {
   OFFICE_TABLE_TARGET_META,
   buildRowsFromJson,
   getOfficeOutputName,
   getSameFormatMessage,
+  isBlankCell,
   rowsToJsonRecords,
 } from './office'
 
@@ -23,21 +25,9 @@ function encodeText(text: string): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
 }
 
-function toArrayBuffer(value: unknown): ArrayBuffer {
-  if (value instanceof ArrayBuffer) return value
-  if (ArrayBuffer.isView(value)) {
-    return value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength) as ArrayBuffer
-  }
-  throw new Error('无法生成表格文件，请重试')
-}
-
 function decodeUtf8(data: ArrayBuffer): string {
   const text = new TextDecoder('utf-8').decode(new Uint8Array(data))
   return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
-}
-
-function isBlankCell(value: unknown): boolean {
-  return value === null || value === undefined || (typeof value === 'string' && value.trim() === '')
 }
 
 function readSheetRows(sheet: XLSX.WorkSheet): unknown[][] {
@@ -95,7 +85,6 @@ function buildCsvBuffer(csv: string): ArrayBuffer {
 
 function convertWorkbook(
   data: ArrayBuffer,
-  sourceFormat: 'xlsx' | 'xls',
   target: OfficeTableFormat,
   outputName: string,
 ): TableConversionOutput {
@@ -253,12 +242,12 @@ export function convertTableBuffer(
   target: OfficeTableFormat,
 ): TableConversionOutput {
   if (data.byteLength === 0) throw new Error('文件内容为空，无法转换')
-  if (sourceFormat === target) throw new Error(getSameFormatMessage(sourceFormat, target))
+  if (sourceFormat === target) throw new Error(getSameFormatMessage(sourceFormat))
 
   const outputName = getOfficeOutputName(sourceName, target)
 
   if (sourceFormat === 'xlsx' || sourceFormat === 'xls') {
-    return convertWorkbook(data, sourceFormat, target, outputName)
+    return convertWorkbook(data, target, outputName)
   }
   if (sourceFormat === 'csv') {
     return convertCsv(data, target as Exclude<OfficeTableFormat, 'csv'>, outputName)

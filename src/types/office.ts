@@ -1,4 +1,4 @@
-import type { AddFilesResult, TaskDisplayExtras } from './converter'
+import type { AddFilesResult, TaskBase } from './task'
 
 export type OfficeOperation = 'table' | 'docx'
 export type OfficeTableFormat = 'xlsx' | 'csv' | 'json'
@@ -12,23 +12,19 @@ export interface OfficeTaskOptions {
   docxFormat: OfficeDocxFormat
 }
 
-export type OfficeAddFilesResult = AddFilesResult
+export interface OfficeAddFilesResult extends AddFilesResult {
+  /** 本次成功加入「表格互转」的表格文件数量 */
+  tableCount: number
+  /** 本次成功加入「Word 转文本」的 Word 文档数量 */
+  docxCount: number
+  /** 与当前任务类型不同、被忽略的文件名 */
+  mismatched: string[]
+}
 
-export interface OfficeTask extends TaskDisplayExtras {
-  id: string
+export interface OfficeTask extends TaskBase {
+  module: 'office'
   file: File
-  name: string
-  size: number
-  type: string
-  status: 'pending' | 'processing' | 'success' | 'error'
-  progress: number
-  addedAt: number
   options?: OfficeTaskOptions
-  resultBlob?: Blob
-  resultSize?: number
-  resultUrl?: string
-  outputName?: string
-  error?: string
 }
 
 export interface OfficeConversionResult {

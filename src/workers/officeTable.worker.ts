@@ -4,7 +4,7 @@ import type {
   OfficeTableWorkerRequest,
   OfficeTableWorkerResponse,
 } from '../types/office'
-import { getOfficeErrorMessage } from '../utils/office'
+import { getRawErrorMessage } from '../utils/error'
 import { convertTableBuffer } from '../utils/officeTable'
 
 const workerScope = self as unknown as DedicatedWorkerGlobalScope
@@ -33,7 +33,7 @@ workerScope.onmessage = (event: MessageEvent<OfficeTableWorkerRequest>) => {
   } catch (error) {
     post({
       type: 'error',
-      message: getOfficeErrorMessage(error, '表格转换失败，请重试', 'table'),
+      message: getRawErrorMessage(error) || '表格转换失败，请重试',
     })
   }
 }

@@ -13,13 +13,6 @@ import glassMapUrl from '../assets/glass-map.png?url'
         <feColorMatrix in="blurred" type="saturate" values="1.3" />
       </filter>
 
-      <filter id="glass-refraction-soft" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">
-        <feImage :href="glassMapUrl" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="displacement-map" />
-        <feDisplacementMap in="SourceGraphic" in2="displacement-map" scale="24" xChannelSelector="R" yChannelSelector="G" result="refracted" />
-        <feGaussianBlur in="refracted" stdDeviation="4.5" result="blurred" />
-        <feColorMatrix in="blurred" type="saturate" values="1.25" />
-      </filter>
-
       <filter id="glass-refraction-strong" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">
         <feImage :href="glassMapUrl" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="displacement-map" />
         <feDisplacementMap in="SourceGraphic" in2="displacement-map" scale="46" xChannelSelector="R" yChannelSelector="G" result="refracted" />

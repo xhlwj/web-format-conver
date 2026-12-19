@@ -1,4 +1,7 @@
+import { IMAGE_ACCEPT, getFileBaseName, isSupportedImage } from './file'
+import { getRawErrorMessage, hasChineseText } from './error'
 import type {
+  PdfAddFilesResult,
   PdfImageMargin,
   PdfImageOutputFormat,
   PdfOperation,
@@ -20,8 +23,8 @@ export interface PdfImagePageLayout {
   height: number
 }
 
-export const PDF_MIME = 'application/pdf'
-export const PDF_ACCEPT = '.pdf,application/pdf,application/x-pdf'
+/** PDF 工具统一上传入口：图片与 PDF 均可直接导入，由上传逻辑自动识别并切换到对应功能 */
+export const PDF_UPLOAD_ACCEPT = `${IMAGE_ACCEPT},.pdf,application/pdf,application/x-pdf`
 export const PDF_LARGE_FILE_THRESHOLD = 60 * 1024 * 1024
 
 export const A4_SIZE = { width: 595.28, height: 841.89 }
@@ -55,16 +58,95 @@ export const PDF_OPERATION_LABEL: Record<PdfOperation, string> = {
 
 const PDF_MIME_SET = new Set(['application/pdf', 'application/x-pdf'])
 
-export function getFileBaseName(fileName: string): string {
-  const dotIndex = fileName.lastIndexOf('.')
-  const base = dotIndex > 0 ? fileName.slice(0, dotIndex) : fileName
-  return base.trim() || 'document'
-}
-
 export function isSupportedPdf(file: Pick<File, 'name' | 'type'>): boolean {
   const mime = (file.type || '').toLowerCase().split(';')[0].trim()
   if (PDF_MIME_SET.has(mime)) return true
   return file.name.toLowerCase().endsWith('.pdf')
+}
+
+export type PdfInputKind = 'image' | 'pdf'
+
+/** 判断上传文件应进入图片转 PDF 还是 PDF 相关功能；不支持的格式返回 undefined */
+export function getPdfInputKind(file: Pick<File, 'name' | 'type'>): PdfInputKind | undefined {
+  if (isSupportedImage(file)) return 'image'
+  if (isSupportedPdf(file)) return 'pdf'
+  return undefined
+}
+
+export interface PdfUploadPlan<T extends Pick<File, 'name' | 'type'>> {
+  images: T[]
+  pdfs: T[]
+  rejected: T[]
+  /** 与当前任务类型不同、未被接收的文件（同一任务仅允许上传同类型文件） */
+  mismatched: T[]
+  /** PDF 文件归入的功能：当前已是 PDF 相关功能时沿用，否则切换到 PDF 转图片 */
+  pdfOperation: PdfOperation
+  /** 本次任务对应的输入类型；没有任何可识别文件且未锁定时为 undefined */
+  kind?: PdfInputKind
+  /** 上传后切换到的功能：有文件被接收时为本次任务对应的功能，否则为 undefined */
+  operation?: PdfOperation
+}
+
+/**
+ * 按文件类型拆分上传内容并决定要自动切换到的 PDF 功能。
+ * lockedKind 为当前未完成任务锁定的输入类型：传入时只接收同类型文件，其他类型进入 mismatched；
+ * 未锁定时（初始状态）以首个可识别文件的类型作为本次任务类型。
+ */
+export function planPdfUpload<T extends Pick<File, 'name' | 'type'>>(
+  files: T[],
+  current: PdfOperation,
+  lockedKind?: PdfInputKind,
+): PdfUploadPlan<T> {
+  const pdfOperation: PdfOperation = current === 'images-to-pdf' ? 'pdf-to-images' : current
+  const plan: PdfUploadPlan<T> = {
+    images: [],
+    pdfs: [],
+    rejected: [],
+    mismatched: [],
+    pdfOperation,
+    kind: lockedKind,
+    operation: undefined,
+  }
+  let targetKind = lockedKind
+  for (const file of files) {
+    const kind = getPdfInputKind(file)
+    if (!kind) {
+      plan.rejected.push(file)
+      continue
+    }
+    if (!targetKind) targetKind = kind
+    if (kind !== targetKind) {
+      plan.mismatched.push(file)
+      continue
+    }
+    if (kind === 'image') plan.images.push(file)
+    else plan.pdfs.push(file)
+  }
+  plan.kind = targetKind
+  if (targetKind && plan.images.length + plan.pdfs.length > 0) {
+    plan.operation = targetKind === 'image' ? 'images-to-pdf' : pdfOperation
+  }
+  return plan
+}
+
+/** 生成添加文件后的中文提示，包含自动切换功能的说明 */
+export function getPdfUploadMessage(
+  result: Pick<PdfAddFilesResult, 'accepted' | 'imageCount' | 'pdfCount'>,
+  previousOperation: PdfOperation,
+  nextOperation: PdfOperation,
+): string | undefined {
+  if (result.accepted <= 0) return undefined
+  const parts: string[] = []
+  if (result.imageCount > 0) parts.push(`${result.imageCount} 张图片`)
+  if (result.pdfCount > 0) parts.push(`${result.pdfCount} 个 PDF`)
+  const switched = nextOperation !== previousOperation
+  return `已添加 ${parts.join('、')}${switched ? `，已切换到「${PDF_OPERATION_LABEL[nextOperation]}」` : ''}`
+}
+
+/** 生成同一任务上传了不同类型文件时的提示 */
+export function getPdfMismatchMessage(kind: PdfInputKind): string {
+  const target = kind === 'image' ? '图片' : ' PDF'
+  return `当前任务仅支持继续添加${target}`
 }
 
 /** 计算每张图片在 PDF 页内的等比适配位置与大小（坐标原点位于页面左下角）。 */
@@ -217,7 +299,7 @@ export function getPdfErrorMessage(error: unknown, fallback = 'PDF 处理失败�
   const errorName = typeof (error as { name?: unknown } | null)?.name === 'string'
     ? (error as { name: string }).name
     : ''
-  const message = error instanceof Error ? error.message : String(error ?? '')
+  const message = getRawErrorMessage(error)
   const combined = `${errorName} ${message}`
 
   if (/encrypt|password/i.test(combined)) {
@@ -226,6 +308,6 @@ export function getPdfErrorMessage(error: unknown, fallback = 'PDF 处理失败�
   if (/InvalidPDF|FormatError|InvalidPDFException|No PDF header|Failed to parse|Invalid object|Expected instance|PDF header|structure/i.test(combined)) {
     return '无法解析该 PDF，请确认文件完整且为有效的 PDF 文档'
   }
-  if (/[\u3400-\u9fff]/.test(message)) return message
+  if (message && hasChineseText(message)) return message
   return fallback
 }

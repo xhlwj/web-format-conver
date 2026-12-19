@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
 import {
+  OFFICE_UPLOAD_ACCEPT,
   buildDocxHtmlDocument,
   buildRowsFromJson,
   getOfficeErrorMessage,
+  getOfficeInputKind,
+  getOfficeMismatchMessage,
   getOfficeOutputName,
+  getOfficeUploadMessage,
   getSameFormatMessage,
   getTableSourceFormat,
   getWordSourceFormat,
   isLegacyDocFile,
   isSupportedDocxFile,
   isSupportedTableFile,
+  planOfficeUpload,
   rowsToJsonRecords,
 } from '../utils/office'
 import { convertTableBuffer } from '../utils/officeTable'
@@ -68,6 +73,93 @@ describe('办公文档识别', () => {
   })
 })
 
+describe('办公文档上传自动切换功能', () => {
+  it('统一 accept 同时覆盖表格与 Word 格式', () => {
+    for (const token of ['.xlsx', '.xls', '.csv', '.json', '.docx', '.doc', 'text/csv', 'application/msword']) {
+      expect(OFFICE_UPLOAD_ACCEPT).toContain(token)
+    }
+  })
+
+  it('识别表格与 Word 文件并过滤不支持的格式', () => {
+    expect(getOfficeInputKind({ name: '报表.XLSX', type: '' })).toBe('table')
+    expect(getOfficeInputKind({ name: 'data.json', type: '' })).toBe('table')
+    expect(getOfficeInputKind({ name: 'noext', type: 'text/csv' })).toBe('table')
+    expect(getOfficeInputKind({ name: '合同.DOCX', type: '' })).toBe('docx')
+    expect(getOfficeInputKind({ name: 'old.DOC', type: '' })).toBe('docx')
+    expect(getOfficeInputKind({ name: 'photo.png', type: 'image/png' })).toBeUndefined()
+    expect(getOfficeInputKind({ name: 'notes.txt', type: 'text/plain' })).toBeUndefined()
+  })
+
+  it('表格自动切换到表格互转，Word 自动切换到 Word 转文本', () => {
+    const tables = [{ name: '报表.xlsx', type: '' }, { name: 'data.json', type: '' }]
+    const tablePlan = planOfficeUpload(tables)
+    expect(tablePlan.table).toEqual(tables)
+    expect(tablePlan.docx).toEqual([])
+    expect(tablePlan.operation).toBe('table')
+
+    const docs = [{ name: '合同.docx', type: '' }]
+    const docxPlan = planOfficeUpload(docs)
+    expect(docxPlan.docx).toEqual(docs)
+    expect(docxPlan.table).toEqual([])
+    expect(docxPlan.operation).toBe('docx')
+  })
+
+  it('混合上传仅接收首个文件对应的类型，其他类型进入 mismatched', () => {
+    const plan = planOfficeUpload([
+      { name: 'bad.txt', type: 'text/plain' },
+      { name: 'data.csv', type: '' },
+      { name: 'doc.docx', type: '' },
+    ])
+    expect(plan.rejected.map((file) => file.name)).toEqual(['bad.txt'])
+    expect(plan.table.map((file) => file.name)).toEqual(['data.csv'])
+    expect(plan.docx).toEqual([])
+    expect(plan.mismatched.map((file) => file.name)).toEqual(['doc.docx'])
+    expect(plan.operation).toBe('table')
+
+    const docxFirst = planOfficeUpload([
+      { name: 'doc.docx', type: '' },
+      { name: 'data.csv', type: '' },
+    ])
+    expect(docxFirst.operation).toBe('docx')
+    expect(docxFirst.table).toEqual([])
+    expect(docxFirst.docx.map((file) => file.name)).toEqual(['doc.docx'])
+    expect(docxFirst.mismatched.map((file) => file.name)).toEqual(['data.csv'])
+
+    expect(planOfficeUpload([{ name: 'bad.txt', type: 'text/plain' }]).operation).toBeUndefined()
+  })
+
+  it('已锁定任务类型时只接收同类型文件，其他类型不切换功能', () => {
+    const lockedTable = planOfficeUpload([{ name: 'doc.docx', type: '' }], 'table')
+    expect(lockedTable.table).toEqual([])
+    expect(lockedTable.docx).toEqual([])
+    expect(lockedTable.mismatched.map((file) => file.name)).toEqual(['doc.docx'])
+    expect(lockedTable.operation).toBeUndefined()
+
+    const lockedDocx = planOfficeUpload([{ name: 'data.xlsx', type: '' }], 'docx')
+    expect(lockedDocx.mismatched.map((file) => file.name)).toEqual(['data.xlsx'])
+    expect(lockedDocx.operation).toBeUndefined()
+
+    const accepted = planOfficeUpload([
+      { name: 'a.docx', type: '' },
+      { name: 'b.doc', type: '' },
+      { name: 'data.csv', type: '' },
+    ], 'docx')
+    expect(accepted.docx.map((file) => file.name)).toEqual(['a.docx', 'b.doc'])
+    expect(accepted.mismatched.map((file) => file.name)).toEqual(['data.csv'])
+    expect(accepted.operation).toBe('docx')
+  })
+
+  it('添加提示包含数量、自动切换与类型限制说明', () => {
+    expect(getOfficeUploadMessage({ accepted: 0, tableCount: 0, docxCount: 0 }, 'table', 'table')).toBeUndefined()
+    expect(getOfficeUploadMessage({ accepted: 1, tableCount: 0, docxCount: 1 }, 'table', 'docx'))
+      .toBe('已添加 1 个 Word 文档，已切换到「Word 转文本」')
+    expect(getOfficeUploadMessage({ accepted: 2, tableCount: 1, docxCount: 1 }, 'table', 'table'))
+      .toBe('已添加 1 个表格文件、1 个 Word 文档')
+    expect(getOfficeMismatchMessage('table')).toBe('当前任务仅支持继续添加表格文件')
+    expect(getOfficeMismatchMessage('docx')).toBe('当前任务仅支持继续添加 Word 文档')
+  })
+})
+
 describe('办公文档输出命名与错误提示', () => {
   it('复用通用文件名去扩展名并生成新扩展名', () => {
     expect(getOfficeOutputName('季度 报表.xlsx', 'csv')).toBe('季度 报表.csv')
@@ -76,7 +168,7 @@ describe('办公文档输出命名与错误提示', () => {
   })
 
   it('同格式转换给出明确中文提示，未知异常按上下文映射', () => {
-    expect(getSameFormatMessage('csv', 'csv')).toContain('已经是 CSV 格式')
+    expect(getSameFormatMessage('csv')).toContain('已经是 CSV 格式')
     expect(getOfficeErrorMessage(new Error('已经是 XLSX 格式'), '失败')).toBe('已经是 XLSX 格式')
     expect(getOfficeErrorMessage(new Error('Unsupported ZIP'), '失败', 'docx')).toContain('无法解析该 Word 文档')
     expect(getOfficeErrorMessage(new Error('bad password'), '失败', 'table')).toContain('文件已加密')

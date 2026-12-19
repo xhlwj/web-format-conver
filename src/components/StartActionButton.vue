@@ -30,3 +30,5 @@ const emit = defineEmits<{ click: [] }>()
     {{ text }}
   </n-button>
 </template>
+
+<style scoped src="../styles/components/StartActionButton.css"></style>

@@ -17,3 +17,5 @@ withDefaults(defineProps<{
     </Transition>
   </div>
 </template>
+
+<style scoped src="../styles/components/SettingsNotice.css"></style>

@@ -1,5 +1,3 @@
-import JSZip from 'jszip'
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import type {
   PdfConversionResult,
   PdfImagePayload,
@@ -7,15 +5,14 @@ import type {
   PdfWorkerRequest,
   PdfWorkerResponse,
 } from '../types/pdf'
+import { getFileBaseName } from '../utils/file'
 import {
-  PDF_IMAGE_EXTENSION,
   PDF_IMAGE_MIME,
-  getFileBaseName,
   getImagesPdfOutputName,
   getMergedPdfOutputName,
-  getPdfErrorMessage,
 } from '../utils/pdf'
-import { convertImage } from './imageConverter'
+import { buildZipBlob } from '../utils/zip'
+import { prepareImageForPdf } from './imageConverter'
 
 function runPdfWorker(
   request: PdfWorkerRequest,
@@ -50,84 +47,6 @@ function runPdfWorker(
     }
 
     worker.postMessage(request, transfer)
-  })
-}
-
-async function decodeImageBitmap(file: File): Promise<ImageBitmap> {
-  try {
-    return await createImageBitmap(file, { imageOrientation: 'from-image' })
-  } catch {
-    try {
-      // TIFF / HEIC / SVG 等浏览器无法直接解码的格式，复用图片工具的 Worker 转成 PNG 再处理。
-      const converted = await convertImage(
-        file,
-        { operation: 'convert', targetFormat: 'png', compressionMode: 'lossless', quality: 100 },
-        () => {},
-      )
-      return await createImageBitmap(converted.blob)
-    } catch {
-      throw new Error(`无法读取图片「${file.name}」，请确认图片完整，或先在图片工具中转换后再试`)
-    }
-  }
-}
-
-/** 将任意受支持图片解码并铺白底转成 JPEG 字节，供 pdf-lib 嵌入。 */
-async function prepareImageForPdf(file: File): Promise<PdfImagePayload> {
-  const bitmap = await decodeImageBitmap(file)
-  try {
-    const ratio = Math.min(1, 8192 / Math.max(bitmap.width, bitmap.height))
-    const width = Math.max(1, Math.round(bitmap.width * ratio))
-    const height = Math.max(1, Math.round(bitmap.height * ratio))
-    const canvas = new OffscreenCanvas(width, height)
-    const context = canvas.getContext('2d')
-    if (!context) throw new Error('当前浏览器无法创建画布，请更换浏览器后重试')
-    context.fillStyle = '#ffffff'
-    context.fillRect(0, 0, width, height)
-    context.drawImage(bitmap, 0, 0, width, height)
-    const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 })
-    return { data: await blob.arrayBuffer(), width, height }
-  } finally {
-    bitmap.close()
-  }
-}
-
-function getUniqueName(fileName: string, usedNames: Set<string>): string {
-  if (!usedNames.has(fileName)) {
-    usedNames.add(fileName)
-    return fileName
-  }
-  const dotIndex = fileName.lastIndexOf('.')
-  const base = dotIndex > 0 ? fileName.slice(0, dotIndex) : fileName
-  const extension = dotIndex > 0 ? fileName.slice(dotIndex) : ''
-  let counter = 2
-  let candidate = `${base} (${counter})${extension}`
-  while (usedNames.has(candidate)) {
-    counter += 1
-    candidate = `${base} (${counter})${extension}`
-  }
-  usedNames.add(candidate)
-  return candidate
-}
-
-async function zipEntries(entries: { name: string; blob: Blob }[]): Promise<Blob> {
-  const zip = new JSZip()
-  const usedNames = new Set<string>()
-  for (const entry of entries) {
-    zip.file(getUniqueName(entry.name, usedNames), entry.blob)
-  }
-  return zip.generateAsync({ type: 'blob', compression: 'STORE' })
-}
-
-function canvasToBlob(canvas: HTMLCanvasElement, mime: string): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob) resolve(blob)
-        else reject(new Error('导出图片失败，请降低清晰度或更换浏览器后重试'))
-      },
-      mime,
-      mime === 'image/png' ? undefined : 0.92,
-    )
   })
 }
 
@@ -225,12 +144,10 @@ export async function splitPdf(
     }
   }
 
-  const blob = await zipEntries(
-    result.files.map((output) => ({
-      name: output.name,
-      blob: new Blob([output.data], { type: 'application/pdf' }),
-    })),
-  )
+  const blob = await buildZipBlob(result.files.map((output) => ({
+    name: output.name,
+    blob: new Blob([output.data], { type: 'application/pdf' }),
+  })))
   return {
     blob,
     outputName: result.outputName,
@@ -245,78 +162,45 @@ export async function pdfToImages(
   onProgress: (progress: number) => void,
 ): Promise<PdfConversionResult> {
   onProgress(2)
-  const pdfjs = await import('pdfjs-dist')
-  if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-    pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
+  const data = await file.arrayBuffer()
+  const baseName = getFileBaseName(file.name)
+  // 页面渲染、画面编码全部交给 PDF Worker，主线程只做打包与展示
+  const result = await runPdfWorker(
+    {
+      type: 'pdf-to-images',
+      data,
+      baseName,
+      imageFormat: options.imageFormat,
+      scale: options.scale,
+    },
+    (progress) => onProgress(5 + Math.round(progress * 0.9)),
+    [data],
+  )
+  onProgress(96)
+
+  const mime = PDF_IMAGE_MIME[options.imageFormat]
+  const pages = result.files
+  const previewBlob = new Blob([pages[0].data], { type: mime })
+
+  if (pages.length === 1) {
+    return {
+      blob: previewBlob,
+      outputName: pages[0].name,
+      previewBlob,
+      note: result.note,
+      icon: 'lucide:image',
+    }
   }
 
-  const loadingTask = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
-  let doc: Awaited<typeof loadingTask.promise> | undefined
-  try {
-    doc = await loadingTask.promise
-    const totalPages = doc.numPages
-    if (totalPages < 1) throw new Error('PDF 中没有可导出的页面')
-
-    const baseName = getFileBaseName(file.name)
-    const mime = PDF_IMAGE_MIME[options.imageFormat]
-    const extension = PDF_IMAGE_EXTENSION[options.imageFormat]
-    const pages: { name: string; blob: Blob }[] = []
-
-    for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
-      const page = await doc.getPage(pageNumber)
-      const baseViewport = page.getViewport({ scale: 1 })
-      let scale = options.scale
-      // 避免超大页面在高清晰度下突破 Canvas 面积限制导致导出失败。
-      const area = baseViewport.width * scale * baseViewport.height * scale
-      const areaLimit = 36_000_000
-      if (area > areaLimit) scale *= Math.sqrt(areaLimit / area)
-      const longestSide = Math.max(baseViewport.width, baseViewport.height) * scale
-      const sideLimit = 10000
-      if (longestSide > sideLimit) scale *= sideLimit / longestSide
-
-      const viewport = page.getViewport({ scale })
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.floor(viewport.width))
-      canvas.height = Math.max(1, Math.floor(viewport.height))
-      const context = canvas.getContext('2d')
-      if (!context) throw new Error('当前浏览器无法创建画布，请更换浏览器后重试')
-      context.fillStyle = '#ffffff'
-      context.fillRect(0, 0, canvas.width, canvas.height)
-
-      try {
-        await page.render({ canvasContext: context, viewport }).promise
-        pages.push({ name: `${baseName}-p${pageNumber}.${extension}`, blob: await canvasToBlob(canvas, mime) })
-      } finally {
-        page.cleanup()
-        canvas.width = 0
-        canvas.height = 0
-      }
-      onProgress(5 + Math.round((pageNumber / totalPages) * 88))
-    }
-
-    onProgress(96)
-    if (pages.length === 1) {
-      return {
-        blob: pages[0].blob,
-        outputName: pages[0].name,
-        previewBlob: pages[0].blob,
-        note: '共 1 页',
-        icon: 'lucide:image',
-      }
-    }
-
-    const blob = await zipEntries(pages)
-    return {
-      blob,
-      outputName: `${baseName}-images.zip`,
-      previewBlob: pages[0].blob,
-      note: `${pages.length} 张图片 · ZIP`,
-      icon: 'lucide:file-archive',
-    }
-  } catch (error) {
-    throw new Error(getPdfErrorMessage(error, 'PDF 导出图片失败，请重试'))
-  } finally {
-    if (doc) await doc.destroy().catch(() => {})
-    else await loadingTask.destroy().catch(() => {})
+  const blob = await buildZipBlob(pages.map((page) => ({
+    name: page.name,
+    blob: new Blob([page.data], { type: mime }),
+  })))
+  return {
+    blob,
+    outputName: result.outputName,
+    previewBlob,
+    note: result.note,
+    icon: 'lucide:file-archive',
   }
 }

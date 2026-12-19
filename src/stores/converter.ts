@@ -1,20 +1,23 @@
 import { defineStore } from 'pinia'
 import { convertImage } from '../services/imageConverter'
 import type {
-  AddFilesResult,
   CompressionMode,
   ConversionTask,
   ExportFormat,
   ImageConversionOptions,
   ImageOperation,
 } from '../types/converter'
+import type { AddFilesResult } from '../types/task'
+import { getErrorMessage } from '../utils/error'
 import {
   createTaskId,
   getImageFormat,
   getOutputName,
+  isSameFile,
   isSupportedImage,
   LARGE_FILE_THRESHOLD,
 } from '../utils/file'
+import { drainPendingTasks, revokeTaskObjectUrls } from './taskQueue'
 
 interface ConverterState {
   tasks: ConversionTask[]
@@ -37,24 +40,28 @@ export const useConverterStore = defineStore('converter', {
 
   getters: {
     pendingCount: (state) => state.tasks.filter((task) => task.status === 'pending').length,
-    successCount: (state) => state.tasks.filter((task) => task.status === 'success').length,
-    errorCount: (state) => state.tasks.filter((task) => task.status === 'error').length,
-    successfulTasks: (state) => state.tasks.filter((task) => task.status === 'success' && task.resultBlob),
   },
 
   actions: {
     addFiles(fileList: File[] | FileList): AddFilesResult {
       const files = Array.from(fileList)
-      const result: AddFilesResult = { accepted: 0, rejected: [], largeFiles: [] }
+      const result: AddFilesResult = { accepted: 0, rejected: [], duplicates: [], largeFiles: [] }
+      const seenFiles = this.tasks.map((task) => task.file)
 
       for (const file of files) {
         if (!isSupportedImage(file)) {
           result.rejected.push(file.name)
           continue
         }
+        if (seenFiles.some((item) => isSameFile(item, file))) {
+          result.duplicates.push(file.name)
+          continue
+        }
+        seenFiles.push(file)
 
         this.tasks.push({
           id: createTaskId(),
+          module: 'image',
           file,
           name: file.name,
           size: file.size,
@@ -74,11 +81,7 @@ export const useConverterStore = defineStore('converter', {
       this.isProcessing = true
 
       try {
-        let nextTask = this.tasks.find((task) => task.status === 'pending')
-        while (nextTask) {
-          await this.processTask(nextTask.id)
-          nextTask = this.tasks.find((task) => task.status === 'pending')
-        }
+        await drainPendingTasks(() => this.tasks, (id) => this.processTask(id))
       } finally {
         this.isProcessing = false
       }
@@ -88,7 +91,7 @@ export const useConverterStore = defineStore('converter', {
       const task = this.tasks.find((item) => item.id === id)
       if (!task || task.status === 'processing') return
 
-      if (task.resultUrl) URL.revokeObjectURL(task.resultUrl)
+      revokeTaskObjectUrls(task)
       const options: ImageConversionOptions = {
         operation: this.operationMode,
         // 压缩保留原格式；格式转换才使用用户选择的目标格式。
@@ -129,7 +132,7 @@ export const useConverterStore = defineStore('converter', {
         Object.assign(task, {
           status: 'error',
           progress: 0,
-          error: error instanceof Error ? error.message : '处理失败，请重试',
+          error: getErrorMessage(error, '处理失败，请重试'),
         })
       }
     },
@@ -146,14 +149,12 @@ export const useConverterStore = defineStore('converter', {
       const index = this.tasks.findIndex((task) => task.id === id)
       if (index < 0 || this.tasks[index].status === 'processing') return
       const [task] = this.tasks.splice(index, 1)
-      if (task.resultUrl) URL.revokeObjectURL(task.resultUrl)
+      revokeTaskObjectUrls(task)
     },
 
     clearTasks(): void {
       if (this.isProcessing) return
-      for (const task of this.tasks) {
-        if (task.resultUrl) URL.revokeObjectURL(task.resultUrl)
-      }
+      for (const task of this.tasks) revokeTaskObjectUrls(task)
       this.tasks = []
     },
   },

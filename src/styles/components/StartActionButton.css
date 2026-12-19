@@ -1,0 +1,49 @@
+/* 设置面板主操作按钮（StartActionButton 专属）。 */
+
+.start-button {
+  position: relative;
+  overflow: hidden;
+  color: var(--text-muted) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.04)), var(--glass-bg-soft) !important;
+  box-shadow: var(--shadow-xs) !important;
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1.3, 0.36, 1),
+    box-shadow 0.32s ease,
+    background 0.32s ease !important;
+}
+
+.start-button.is-ready {
+  color: #fff !important;
+  background: linear-gradient(135deg, #24b891 0%, #0f8a6c 54%, #0b7565 100%) !important;
+  box-shadow:
+    0 16px 30px -12px rgba(15, 138, 108, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -3px 8px rgba(0, 54, 42, 0.24) !important;
+}
+
+.start-button.is-ready::before {
+  content: '';
+  position: absolute;
+  inset: 1px 1px 48% 1px;
+  border-radius: 12px 12px 45% 45%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+
+.start-button.is-ready:hover:not(.n-button--disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 20px 36px -12px rgba(15, 138, 108, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.58),
+    inset 0 -3px 8px rgba(0, 54, 42, 0.24) !important;
+}
+
+.start-button.is-ready:active:not(.n-button--disabled) {
+  transform: translateY(1px) scale(0.992);
+}
+
+.start-button :deep(.n-button__content),
+.start-button :deep(.n-button__icon) {
+  position: relative;
+  z-index: 1;
+}

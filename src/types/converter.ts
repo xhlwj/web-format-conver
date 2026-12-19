@@ -1,3 +1,5 @@
+import type { TaskBase } from './task'
+
 export type ImageFormat =
   | 'jpeg'
   | 'png'
@@ -14,15 +16,6 @@ export type ImageFormat =
 export type ExportFormat = Exclude<ImageFormat, 'svg' | 'heic'>
 export type ImageOperation = 'convert' | 'compress'
 export type CompressionMode = 'lossless' | 'lossy'
-export type TaskStatus = 'pending' | 'processing' | 'success' | 'error'
-export type ModuleKey = 'image' | 'pdf' | 'office' | 'audio'
-
-export interface SegmentOption<T extends string = string> {
-  value: T
-  label: string
-  description?: string
-  icon?: string
-}
 
 export interface ImageConversionOptions {
   operation: ImageOperation
@@ -31,42 +24,34 @@ export interface ImageConversionOptions {
   quality: number
 }
 
-export interface TaskDisplayExtras {
-  /** 结果区缩略图（PDF 转图片用首张页面图） */
-  previewUrl?: string
-  /** 结果 / 待处理行的图标（未设置时图片任务默认使用图片图标） */
-  icon?: string
-  /** 状态下方的补充说明，如“共 5 页”“高质量重编码” */
-  note?: string
-}
-
-export interface ConversionTask extends TaskDisplayExtras {
-  id: string
+export interface ConversionTask extends TaskBase {
+  module: 'image'
   file: File
-  name: string
-  size: number
-  type: string
-  status: TaskStatus
-  progress: number
-  addedAt: number
   options?: ImageConversionOptions
-  resultBlob?: Blob
-  resultSize?: number
+  /** 图片结果预览地址（可预览格式时生成，释放见 stores/taskQueue） */
   resultUrl?: string
-  outputName?: string
-  error?: string
   losslessGuaranteed?: boolean
 }
 
-export interface AddFilesResult {
-  accepted: number
-  rejected: string[]
-  largeFiles: string[]
-}
-
 export interface ImageWorkerRequest {
+  type: 'convert'
   file: File
   options: ImageConversionOptions
+}
+
+export interface PdfImagePreparationRequest {
+  type: 'prepare-pdf-image'
+  file: File
+}
+
+export type ImageWorkerMessage = ImageWorkerRequest | PdfImagePreparationRequest
+
+/** 图片转 PDF 的预处理结果（已转为 JPEG 字节流）。 */
+export interface PdfImagePreparationResult {
+  type: 'pdf-image'
+  data: ArrayBuffer
+  width: number
+  height: number
 }
 
 export type ImageWorkerResponse =
@@ -77,4 +62,5 @@ export type ImageWorkerResponse =
       outputName: string
       losslessGuaranteed: boolean
     }
+  | PdfImagePreparationResult
   | { type: 'error'; message: string }

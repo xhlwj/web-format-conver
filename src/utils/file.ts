@@ -173,6 +173,32 @@ export function getFileExtension(fileName: string): string {
   return parts.length > 1 ? parts.pop() ?? '' : ''
 }
 
+/** 去掉扩展名，保留其余部分；空文件名回退为 document。 */
+export function getFileBaseName(fileName: string): string {
+  const dotIndex = fileName.lastIndexOf('.')
+  const base = dotIndex > 0 ? fileName.slice(0, dotIndex) : fileName
+  return base.trim() || 'document'
+}
+
+/** ZIP 内重名文件追加 (2)、(3)… 后缀，保证条目名称唯一。 */
+export function getUniqueFileName(fileName: string, usedNames: Set<string>): string {
+  if (!usedNames.has(fileName)) {
+    usedNames.add(fileName)
+    return fileName
+  }
+  const dotIndex = fileName.lastIndexOf('.')
+  const base = dotIndex > 0 ? fileName.slice(0, dotIndex) : fileName
+  const extension = dotIndex > 0 ? fileName.slice(dotIndex) : ''
+  let counter = 2
+  let candidate = `${base} (${counter})${extension}`
+  while (usedNames.has(candidate)) {
+    counter += 1
+    candidate = `${base} (${counter})${extension}`
+  }
+  usedNames.add(candidate)
+  return candidate
+}
+
 export function getImageFormat(file: Pick<File, 'name' | 'type'>): ImageFormat | undefined {
   const mime = (file.type || '').toLowerCase().split(';')[0].trim()
   return mimeFormatMap[mime] ?? extensionFormatMap[getFileExtension(file.name)]
@@ -184,10 +210,6 @@ export function isSupportedImage(file: Pick<File, 'name' | 'type'>): boolean {
 
 export function isExportFormat(format: ImageFormat): format is ExportFormat {
   return IMAGE_FORMATS[format].exportable
-}
-
-export function getFormatMeta(format: ImageFormat): ImageFormatMeta {
-  return IMAGE_FORMATS[format]
 }
 
 export function getFormatLabel(format: ImageFormat): string {
@@ -233,4 +255,44 @@ export function getSizeChange(originalSize: number, resultSize: number): number 
 
 export function createTaskId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
+export interface FileIdentity {
+  name: string
+  size: number
+  lastModified?: number
+}
+
+/** 判断两个文件是否为同一文件：文件名与大小一致，且修改时间相同（任一缺失时按前两项判断） */
+export function isSameFile(a: FileIdentity, b: FileIdentity): boolean {
+  if (a.name !== b.name || a.size !== b.size) return false
+  if (typeof a.lastModified === 'number' && typeof b.lastModified === 'number') {
+    return a.lastModified === b.lastModified
+  }
+  return true
+}
+
+/** 从待上传文件中筛除已存在于 existing 或本次已选中的重复文件 */
+export function splitDuplicateFiles<T extends FileIdentity>(
+  files: T[],
+  existing: FileIdentity[],
+): { fresh: T[]; duplicates: T[] } {
+  const seen = [...existing]
+  const fresh: T[] = []
+  const duplicates: T[] = []
+  for (const file of files) {
+    if (seen.some((item) => isSameFile(item, file))) {
+      duplicates.push(file)
+      continue
+    }
+    seen.push(file)
+    fresh.push(file)
+  }
+  return { fresh, duplicates }
+}
+
+/** 重复上传时的中文提示 */
+export function getDuplicateFilesMessage(names: string[]): string {
+  const preview = names.slice(0, 2).join('、')
+  return `文件已存在：${preview}${names.length > 2 ? ` 等 ${names.length} 个文件` : ''}`
 }

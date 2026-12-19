@@ -5,7 +5,8 @@ import GlassSegmented from './GlassSegmented.vue'
 import SettingField from './SettingField.vue'
 import SettingsPanel from './SettingsPanel.vue'
 import { useConverterStore } from '../stores/converter'
-import type { CompressionMode, ExportFormat, ImageOperation, SegmentOption } from '../types/converter'
+import type { CompressionMode, ExportFormat, ImageOperation } from '../types/converter'
+import type { SegmentOption } from '../types/task'
 import { EXPORT_FORMAT_ORDER, IMAGE_FORMATS, getFormatLabel } from '../utils/file'
 
 const emit = defineEmits<{ start: [] }>()

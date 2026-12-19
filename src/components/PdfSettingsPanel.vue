@@ -7,12 +7,11 @@ import SettingsPanel from './SettingsPanel.vue'
 import SettingsSummaryCard from './SettingsSummaryCard.vue'
 import { usePdfStore } from '../stores/pdf'
 import type { PdfOperation } from '../types/pdf'
-import type { SegmentOption } from '../types/converter'
+import type { SegmentOption } from '../types/task'
 
 const emit = defineEmits<{ start: [] }>()
 const store = usePdfStore()
 const {
-  operation,
   pageSize,
   margin,
   imageFormat,
@@ -23,6 +22,12 @@ const {
   currentTasks,
   isProcessing,
 } = storeToRefs(store)
+
+// 通过 setOperation 切换功能，使同属 PDF 类型的功能之间切换时沿用已上传的 PDF
+const operation = computed<PdfOperation>({
+  get: () => store.operation,
+  set: (value) => store.setOperation(value),
+})
 
 const pdfTools: SegmentOption<PdfOperation>[] = [
   { value: 'images-to-pdf', label: '图片转 PDF', icon: 'lucide:images', description: '多张图片生成 PDF' },

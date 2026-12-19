@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="T extends string">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { Icon } from '@iconify/vue'
-import type { SegmentOption } from '../types/converter'
+import type { SegmentOption } from '../types/task'
 
 const props = withDefaults(defineProps<{
   modelValue: T
@@ -37,7 +37,6 @@ const columnCount = computed(() => {
 const rowCount = computed(() => Math.ceil((props.options.length || 1) / columnCount.value))
 
 const rootStyle = computed<Record<string, string | number>>(() => {
-  const total = props.options.length || 1
   const columns = columnCount.value
   return {
     '--segment-count': props.options.length,

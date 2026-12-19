@@ -31,3 +31,5 @@ withDefaults(defineProps<{
     </span>
   </div>
 </template>
+
+<style scoped src="../styles/components/SettingsSummaryCard.css"></style>

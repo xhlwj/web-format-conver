@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Icon } from '@iconify/vue'
-import { useMessage } from 'naive-ui'
 import AppAmbientBackground from './AppAmbientBackground.vue'
 import AppHeader from './AppHeader.vue'
 import AudioWorkspace from './AudioWorkspace.vue'
@@ -10,20 +9,17 @@ import HeroSection from './HeroSection.vue'
 import ImageWorkspace from './ImageWorkspace.vue'
 import OfficeWorkspace from './OfficeWorkspace.vue'
 import PdfWorkspace from './PdfWorkspace.vue'
-import { useAudioStore } from '../stores/audio'
+import { useWorkspaceUpload } from '../composables/useWorkspaceUpload'
 import { useConverterStore } from '../stores/converter'
-import { useOfficeStore } from '../stores/office'
-import { usePdfStore } from '../stores/pdf'
-import type { ModuleKey, SegmentOption } from '../types/converter'
+import type { ModuleKey, SegmentOption } from '../types/task'
+import { AUDIO_INPUT_FORMATS, AUDIO_INPUT_ORDER, AUDIO_OUTPUT_ORDER, AUDIO_OUTPUT_META } from '../utils/audio'
+import { IMAGE_FORMATS, INPUT_FORMAT_ORDER } from '../utils/file'
 
 const isDark = defineModel<boolean>('isDark', { required: true })
 const activeModule = ref<ModuleKey>('image')
 const isGlobalDragging = ref(false)
 const store = useConverterStore()
-const officeStore = useOfficeStore()
-const pdfStore = usePdfStore()
-const audioStore = useAudioStore()
-const message = useMessage()
+const handleWorkspaceFiles = useWorkspaceUpload()
 let dragDepth = 0
 let themeTransitionToken = 0
 
@@ -39,27 +35,26 @@ const moduleOptions: SegmentOption<ModuleKey>[] = [
 
 const dropCopy = computed(() => {
   if (activeModule.value === 'audio') {
-    return { icon: 'lucide:audio-lines', title: '松开即可添加音频', sub: '支持 MP3、WAV、OGG、AAC、FLAC 等 10 种格式' }
+    const labels = AUDIO_INPUT_ORDER.slice(0, 5).map((format) => AUDIO_INPUT_FORMATS[format].label)
+    const outputs = AUDIO_OUTPUT_ORDER.map((format) => format.toUpperCase()).join(' / ')
+    return {
+      icon: 'lucide:audio-lines',
+      title: '松开即可添加音频',
+      sub: `支持 ${labels.join('、')} 等 ${AUDIO_INPUT_ORDER.length} 种格式，可导出 ${outputs}`,
+    }
   }
   if (activeModule.value === 'pdf') {
-    if (pdfStore.operation === 'images-to-pdf') {
-      return { icon: 'lucide:images', title: '松开即可添加图片', sub: '支持 JPG、PNG、WebP、AVIF、HEIC 等 10 种格式批量导入' }
-    }
-    if (pdfStore.operation === 'merge') {
-      return { icon: 'lucide:files', title: '松开即可添加 PDF', sub: '支持一次添加多个 PDF，按顺序合并' }
-    }
-    if (pdfStore.operation === 'pdf-to-images') {
-      return { icon: 'lucide:file-image', title: '松开即可添加 PDF', sub: '支持一次添加多个 PDF 批量导出图片' }
-    }
-    return { icon: 'lucide:file-text', title: '松开即可添加 PDF', sub: '支持一次添加多个 PDF 批量拆分' }
+    return { icon: 'lucide:file-up', title: '松开即可添加图片或 PDF', sub: '自动识别文件类型并切换到对应功能' }
   }
   if (activeModule.value === 'office') {
-    if (officeStore.operation === 'table') {
-      return { icon: 'lucide:sheet', title: '松开即可添加表格', sub: '支持 XLSX、XLS、CSV、JSON 文件批量导入' }
-    }
-    return { icon: 'lucide:file-text', title: '松开即可添加 Word 文档', sub: '支持 DOCX 与旧版 DOC，可导出为 HTML、TXT 或 Markdown' }
+    return { icon: 'lucide:file-up', title: '松开即可添加表格或 Word 文档', sub: '自动识别文件类型并切换到对应功能' }
   }
-  return { icon: 'lucide:images', title: '松开即可添加图片', sub: '支持 JPG、PNG、WebP、AVIF、HEIC 等 10 种格式批量导入' }
+  const labels = INPUT_FORMAT_ORDER.slice(0, 5).map((format) => IMAGE_FORMATS[format].label)
+  return {
+    icon: 'lucide:images',
+    title: '松开即可添加图片',
+    sub: `支持 ${labels.join('、')} 等 ${INPUT_FORMAT_ORDER.length} 种格式批量导入`,
+  }
 })
 
 function toggleTheme(event: MouseEvent): void {
@@ -107,48 +102,6 @@ function hasDraggedFiles(event: DragEvent): boolean {
   return Array.from(event.dataTransfer?.types ?? []).includes('Files')
 }
 
-function handleFiles(files: File[]): void {
-  if (files.length === 0) return
-  const result = store.addFiles(files)
-  if (result.accepted > 0) message.success(`已添加 ${result.accepted} 个图片任务`)
-  if (result.rejected.length > 0) message.warning(`已过滤 ${result.rejected.length} 个不支持的文件`)
-  if (result.largeFiles.length > 0) message.warning('大文件转换可能占用较高内存，请避免同时处理过多文件')
-}
-
-function handlePdfFiles(files: File[]): void {
-  if (files.length === 0) return
-  const currentOperation = pdfStore.operation
-  const result = pdfStore.addFiles(files)
-  if (result.accepted > 0) {
-    if (currentOperation === 'images-to-pdf') message.success(`已添加 ${result.accepted} 张图片到当前 PDF 批次`)
-    else if (currentOperation === 'merge') message.success(`已添加 ${result.accepted} 个 PDF 到合并列表`)
-    else message.success(`已添加 ${result.accepted} 个 PDF 任务`)
-  }
-  if (result.rejected.length > 0) message.warning(`已过滤 ${result.rejected.length} 个不支持的文件`)
-  if (result.largeFiles.length > 0) message.warning('检测到大文件，PDF 处理时可能占用较高内存')
-}
-
-function handleOfficeFiles(files: File[]): void {
-  if (files.length === 0) return
-  const currentOperation = officeStore.operation
-  const result = officeStore.addFiles(files)
-  if (result.accepted > 0) {
-    message.success(currentOperation === 'table'
-      ? `已添加 ${result.accepted} 个表格任务`
-      : `已添加 ${result.accepted} 个 Word 文档任务`)
-  }
-  if (result.rejected.length > 0) message.warning(`已过滤 ${result.rejected.length} 个不支持的文件`)
-  if (result.largeFiles.length > 0) message.warning('检测到大文件，文档处理时可能占用较高内存')
-}
-
-function handleAudioFiles(files: File[]): void {
-  if (files.length === 0) return
-  const result = audioStore.addFiles(files)
-  if (result.accepted > 0) message.success(`已添加 ${result.accepted} 个音频任务`)
-  if (result.rejected.length > 0) message.warning(`已过滤 ${result.rejected.length} 个不支持的文件`)
-  if (result.largeFiles.length > 0) message.warning('检测到大音频文件，转码时可能占用较高内存')
-}
-
 function onDragEnter(event: DragEvent): void {
   if (!hasDraggedFiles(event)) return
   dragDepth += 1
@@ -176,10 +129,7 @@ function onDrop(event: DragEvent): void {
   const droppedOnUploadZone = event.target instanceof Element && Boolean(event.target.closest('.upload-zone'))
   if (!droppedOnUploadZone) {
     const droppedFiles = Array.from(event.dataTransfer?.files ?? [])
-    if (activeModule.value === 'image') handleFiles(droppedFiles)
-    else if (activeModule.value === 'pdf') handlePdfFiles(droppedFiles)
-    else if (activeModule.value === 'office') handleOfficeFiles(droppedFiles)
-    else handleAudioFiles(droppedFiles)
+    handleWorkspaceFiles(activeModule.value, droppedFiles)
   }
 }
 

@@ -8,8 +8,8 @@ import type {
   OfficeWordSourceFormat,
 } from '../types/office'
 import { extractLegacyDocText } from '../utils/docBinary'
+import { getRawErrorMessage } from '../utils/error'
 import { convertHtmlToMarkdown, plainTextToHtml, plainTextToMarkdown } from '../utils/htmlToMarkdown'
-import { getOfficeErrorMessage } from '../utils/office'
 
 const workerScope = self as unknown as DedicatedWorkerGlobalScope
 
@@ -98,7 +98,7 @@ workerScope.onmessage = async (event: MessageEvent<DocxWorkerRequest>) => {
   } catch (error) {
     post({
       type: 'error',
-      message: getOfficeErrorMessage(error, 'Word 文档解析失败，请重试', 'docx'),
+      message: getRawErrorMessage(error) || 'Word 文档解析失败，请重试',
     })
   }
 }

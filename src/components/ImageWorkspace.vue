@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { useMessage } from 'naive-ui'
 import { storeToRefs } from 'pinia'
 import ConversionPanel from './ConversionPanel.vue'
 import ModuleWorkspace from './ModuleWorkspace.vue'
+import { useWorkspaceUpload } from '../composables/useWorkspaceUpload'
 import { useConverterStore } from '../stores/converter'
 import type { ImageConversionOptions } from '../types/converter'
 import type { UploadZoneConfig, WorkspaceQueueActions, WorkspaceTask } from '../types/workspace'
@@ -11,7 +11,7 @@ import { IMAGE_ACCEPT, IMAGE_FORMATS, INPUT_FORMAT_ORDER, getImageFormat } from 
 
 const store = useConverterStore()
 const { isProcessing } = storeToRefs(store)
-const message = useMessage()
+const handleWorkspaceFiles = useWorkspaceUpload()
 
 const upload: UploadZoneConfig = {
   accept: IMAGE_ACCEPT,
@@ -31,7 +31,7 @@ const actions: WorkspaceQueueActions = {
 
 // 在渲染时读取 store 设置，切换目标格式 / 压缩模式 / 质量后任务行的预估大小会同步刷新
 function estimateSize(task: WorkspaceTask): number | undefined {
-  if (!('file' in task)) return undefined
+  if (task.module !== 'image') return undefined
   const options: ImageConversionOptions = {
     operation: store.operationMode,
     targetFormat: store.operationMode === 'convert'
@@ -44,16 +44,7 @@ function estimateSize(task: WorkspaceTask): number | undefined {
 }
 
 function handleFiles(files: File[]): void {
-  if (files.length === 0) return
-  const result = store.addFiles(files)
-  if (result.accepted > 0) message.success(`已添加 ${result.accepted} 个图片任务`)
-  if (result.rejected.length > 0) {
-    const preview = result.rejected.slice(0, 2).join('、')
-    message.warning(`不支持：${preview}${result.rejected.length > 2 ? ` 等 ${result.rejected.length} 个文件` : ''}`)
-  }
-  if (result.largeFiles.length > 0) {
-    message.warning('检测到大文件，转换时可能占用较高内存')
-  }
+  handleWorkspaceFiles('image', files)
 }
 </script>
 

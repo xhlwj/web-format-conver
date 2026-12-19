@@ -1,6 +1,7 @@
-import { getFileExtension } from './file'
-import { getFileBaseName } from './pdf'
+import { getFileBaseName, getFileExtension } from './file'
+import { getRawErrorMessage, hasChineseText } from './error'
 import type {
+  OfficeAddFilesResult,
   OfficeDocxFormat,
   OfficeOperation,
   OfficeTableFormat,
@@ -10,11 +11,22 @@ import type {
 
 export const OFFICE_LARGE_FILE_THRESHOLD = 60 * 1024 * 1024
 
-export const TABLE_ACCEPT =
-  '.xlsx,.xls,.csv,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,application/json,text/json'
-
-export const DOCX_ACCEPT =
-  '.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword'
+/** 办公文档统一上传入口：表格与 Word 文档均可直接导入，由上传逻辑自动识别并切换到对应功能 */
+export const OFFICE_UPLOAD_ACCEPT = [
+  '.xlsx',
+  '.xls',
+  '.csv',
+  '.json',
+  '.docx',
+  '.doc',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-excel',
+  'text/csv',
+  'application/json',
+  'text/json',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/msword',
+].join(',')
 
 export const TABLE_FORMAT_LABELS: Record<OfficeTableSourceFormat, string> = {
   xlsx: 'XLSX',
@@ -27,6 +39,9 @@ export const OFFICE_OPERATION_LABELS: Record<OfficeOperation, string> = {
   table: '表格互转',
   docx: 'Word 转文本',
 }
+
+/** 上传区展示的格式标签，覆盖表格与 Word 的全部受支持输入。 */
+export const OFFICE_INPUT_FORMATS: string[] = ['XLSX', 'XLS', 'CSV', 'JSON', 'DOCX', 'DOC']
 
 export const OFFICE_TABLE_TARGET_META: Record<
   OfficeTableFormat,
@@ -123,14 +138,78 @@ export function isSupportedDocxFile(file: Pick<File, 'name' | 'type'>): boolean 
   return Boolean(getWordSourceFormat(file))
 }
 
-export function isSupportedOfficeFile(
-  operation: OfficeOperation,
-  file: Pick<File, 'name' | 'type'>,
-): boolean {
-  return operation === 'table' ? isSupportedTableFile(file) : isSupportedDocxFile(file)
+/** 判断上传文件归属的办公文档功能；不支持的格式返回 undefined */
+export function getOfficeInputKind(file: Pick<File, 'name' | 'type'>): OfficeOperation | undefined {
+  if (isSupportedTableFile(file)) return 'table'
+  if (isSupportedDocxFile(file)) return 'docx'
+  return undefined
 }
 
-export function getSameFormatMessage(source: OfficeTableSourceFormat, target: OfficeTableFormat): string {
+export interface OfficeUploadPlan<T extends Pick<File, 'name' | 'type'>> {
+  table: T[]
+  docx: T[]
+  rejected: T[]
+  /** 与当前任务类型不同、未被接收的文件（同一任务仅允许上传同类型文件） */
+  mismatched: T[]
+  /** 本次任务锁定的办公文档功能：有文件被接收或已锁定时为对应功能，否则为 undefined */
+  operation?: OfficeOperation
+}
+
+/**
+ * 按文件类型拆分上传内容并决定要自动切换到的办公文档功能。
+ * lockedOperation 为当前未完成任务锁定的功能：传入时只接收同类型文件，其他类型进入 mismatched；
+ * 未锁定时（初始状态）以首个可识别文件的类型作为本次任务类型。
+ */
+export function planOfficeUpload<T extends Pick<File, 'name' | 'type'>>(
+  files: T[],
+  lockedOperation?: OfficeOperation,
+): OfficeUploadPlan<T> {
+  const plan: OfficeUploadPlan<T> = {
+    table: [],
+    docx: [],
+    rejected: [],
+    mismatched: [],
+    operation: lockedOperation,
+  }
+  let target = lockedOperation
+  for (const file of files) {
+    const kind = getOfficeInputKind(file)
+    if (!kind) {
+      plan.rejected.push(file)
+      continue
+    }
+    if (!target) target = kind
+    if (kind !== target) {
+      plan.mismatched.push(file)
+      continue
+    }
+    plan[kind].push(file)
+  }
+  plan.operation = plan.table.length + plan.docx.length > 0 ? target : undefined
+  return plan
+}
+
+/** 生成添加文件后的中文提示，包含自动切换功能的说明 */
+export function getOfficeUploadMessage(
+  result: Pick<OfficeAddFilesResult, 'accepted' | 'tableCount' | 'docxCount'>,
+  previousOperation: OfficeOperation,
+  nextOperation: OfficeOperation,
+): string | undefined {
+  if (result.accepted <= 0) return undefined
+  const parts: string[] = []
+  if (result.tableCount > 0) parts.push(`${result.tableCount} 个表格文件`)
+  if (result.docxCount > 0) parts.push(`${result.docxCount} 个 Word 文档`)
+  const switched = nextOperation !== previousOperation
+  return `已添加 ${parts.join('、')}${switched ? `，已切换到「${OFFICE_OPERATION_LABELS[nextOperation]}」` : ''}`
+}
+
+/** 生成同一任务上传了不同类型文件时的提示 */
+export function getOfficeMismatchMessage(operation: OfficeOperation): string {
+  const target = operation === 'table' ? '表格文件' : ' Word 文档'
+  return `当前任务仅支持继续添加${target}`
+}
+
+export function getSameFormatMessage(source: OfficeTableSourceFormat): string {
   return `输入文件已经是 ${TABLE_FORMAT_LABELS[source]} 格式，请切换目标格式后再转换`
 }
 
@@ -139,9 +218,9 @@ export function getOfficeErrorMessage(
   fallback: string,
   context?: OfficeOperation,
 ): string {
-  const message = error instanceof Error ? error.message.trim() : typeof error === 'string' ? error.trim() : ''
+  const message = getRawErrorMessage(error)
   if (!message) return fallback
-  if (/[\u4e00-\u9fff]/.test(message)) return message
+  if (hasChineseText(message)) return message
   if (/password|encrypted|encryption/i.test(message)) {
     return '文件已加密，暂不支持转换，请解除密码后再试'
   }
@@ -225,7 +304,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   )
 }
 
-function isBlankCell(value: unknown): boolean {
+export function isBlankCell(value: unknown): boolean {
   return value === null || value === undefined || (typeof value === 'string' && value.trim() === '')
 }
 

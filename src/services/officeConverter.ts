@@ -15,7 +15,7 @@ import {
   getWordSourceFormat,
   isSupportedDocxFile,
 } from '../utils/office'
-import { getFileBaseName } from '../utils/pdf'
+import { getFileBaseName } from '../utils/file'
 
 type WorkerReply = { type: 'progress'; progress: number } | { type: 'result' } | { type: 'error'; message: string }
 
@@ -62,7 +62,7 @@ export async function convertTable(
   const sourceFormat = getTableSourceFormat(file)
   if (!sourceFormat) throw new Error('仅支持 XLSX、XLS、CSV、JSON 表格文件')
   const target = options.tableFormat
-  if (sourceFormat === target) throw new Error(getSameFormatMessage(sourceFormat, target))
+  if (sourceFormat === target) throw new Error(getSameFormatMessage(sourceFormat))
 
   onProgress(4)
   const data = await file.arrayBuffer()

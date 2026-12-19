@@ -1,7 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { loadEnv } from 'vite';
 import vue from '@vitejs/plugin-vue';
-import UnoCSS from 'unocss/vite';
 
 // 同一份代码同时部署到两个站点，资源路径前缀按构建环境区分：
 // - Cloudflare Pages（https://web-format-conver.pages.dev/，根路径）：默认 '/'，构建环境变量里不需要设置 VITE_BASE_PATH；
@@ -16,7 +15,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
 
   return {
     base: command === 'build' || isPreview ? pagesBase : '/',
-    plugins: [vue(), UnoCSS()],
+    plugins: [vue()],
     server: {
       host: '0.0.0.0',
     },
@@ -24,10 +23,22 @@ export default defineConfig(({ command, mode, isPreview }) => {
       format: 'es',
     },
     optimizeDeps: {
-      // 提前预构建 ffmpeg 的轻量 API 封装，避免首次点击转码时才触发依赖优化与页面刷新；
-      // 本地开发时 core（约 31 MB）从 public/ffmpeg 按需加载，生产构建则由 .env.production 的
-      // VITE_FFMPEG_CORE_BASE 指向远端 CDN（npmmirror），不随站点产物分发。
-      include: ['@ffmpeg/ffmpeg'],
+      // 提前预构建按需加载 / Worker 内使用的第三方依赖，避免首次点击转换或转码时才触发依赖优化与页面刷新：
+      // - @ffmpeg/ffmpeg：音频首次转码时动态加载；本地开发时 core（约 31 MB）从 public/ffmpeg 按需加载，
+      //   生产构建则由 .env.production 的 VITE_FFMPEG_CORE_BASE 指向远端 CDN（npmmirror），不随站点产物分发
+      // - xlsx / mammoth / pdf-lib / utif / gifenc / heic-to / pdfjs-dist / jszip / file-saver：文档、PDF、图片转换时按需使用
+      include: [
+        '@ffmpeg/ffmpeg',
+        'xlsx',
+        'mammoth',
+        'pdf-lib',
+        'pdfjs-dist',
+        'jszip',
+        'gifenc',
+        'utif',
+        'heic-to',
+        'file-saver',
+      ],
       // @jsquash/avif 通过 new URL('./avif_enc.wasm', import.meta.url) 定位 WASM，
       // 必须保持原始目录结构，不能被依赖预构建合并到 .vite/deps。
       exclude: ['@jsquash/avif'],

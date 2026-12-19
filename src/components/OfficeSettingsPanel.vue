@@ -6,17 +6,22 @@ import SettingField from './SettingField.vue'
 import SettingsPanel from './SettingsPanel.vue'
 import { useOfficeStore } from '../stores/office'
 import type { OfficeOperation } from '../types/office'
-import type { SegmentOption } from '../types/converter'
+import type { SegmentOption } from '../types/task'
 
 const emit = defineEmits<{ start: [] }>()
 const store = useOfficeStore()
 const {
-  operation,
   tableFormat,
   docxFormat,
   currentTasks,
   isProcessing,
 } = storeToRefs(store)
+
+// 通过 setOperation 切换功能：处理中锁定，任务按功能分区保留
+const operation = computed<OfficeOperation>({
+  get: () => store.operation,
+  set: (value) => store.setOperation(value),
+})
 
 const officeTools: SegmentOption<OfficeOperation>[] = [
   { value: 'table', label: '表格互转', icon: 'lucide:sheet', description: 'XLSX / CSV / JSON' },
@@ -109,5 +114,3 @@ const actionIcon = computed(() => (operation.value === 'table' ? 'lucide:arrow-l
     </div>
   </SettingsPanel>
 </template>
-
-<style scoped src="../styles/components/OfficeSettingsPanel.css"></style>

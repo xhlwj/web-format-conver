@@ -2,6 +2,7 @@ import type { AudioTask } from './audio'
 import type { ConversionTask } from './converter'
 import type { OfficeTask } from './office'
 import type { PdfTask } from './pdf'
+import type { ModuleKey } from './task'
 
 /** 任务列表中可展示的任意模块任务。 */
 export type WorkspaceTask = ConversionTask | PdfTask | OfficeTask | AudioTask
@@ -24,4 +25,4 @@ export interface WorkspaceQueueActions {
   removeTask: (id: string) => void
 }
 
-export type WorkspaceVariant = 'image' | 'pdf' | 'office' | 'audio'
+export type WorkspaceVariant = ModuleKey

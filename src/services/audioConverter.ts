@@ -4,10 +4,12 @@ import {
   AUDIO_OUTPUT_META,
   buildAudioTranscodeJob,
   buildAudioQualityLabel,
+  describeAudioFailure,
   getAudioInputFormat,
   getAudioOutputName,
   isSupportedAudioFile,
 } from '../utils/audio'
+import { getRawErrorMessage, hasChineseText } from '../utils/error'
 
 /** 全局复用的 ffmpeg.wasm 实例：首次转码时按需加载，后续任务直接复用。 */
 let engine: FFmpeg | null = null
@@ -72,25 +74,6 @@ async function safeDelete(target: FFmpeg, path: string): Promise<void> {
   }
 }
 
-function describeTranscodeFailure(detail: string): string {
-  if (/does not contain any stream|matches no streams|Output file .* does not contain any stream/i.test(detail)) {
-    return '无法解析该音频文件，请确认文件完整、未加密且包含可用的音频轨道'
-  }
-  if (/Invalid data|moov atom|could not find codec|Error opening|End of file|Invalid argument|Decoder .* not found/i.test(detail)) {
-    return '无法解析该音频文件，请确认文件完整、未加密且格式受支持'
-  }
-  if (/memory|allocat|too large|out of bounds/i.test(detail)) {
-    return '音频文件过大或浏览器内存不足，请尝试减小文件后重试'
-  }
-  if (/Unknown encoder|Encoder .* not found|not supported/i.test(detail)) {
-    return '当前转码引擎不支持所选输出格式'
-  }
-  if (/Permission denied|FS error/i.test(detail)) {
-    return '本地转码环境初始化失败，请刷新页面后重试'
-  }
-  return '音频转换失败，请确认文件完整且格式受支持'
-}
-
 export async function convertAudio(
   file: File,
   options: AudioTaskOptions,
@@ -146,7 +129,7 @@ export async function convertAudio(
 
     const exitCode = await target.exec(job.args)
     if (exitCode !== 0) {
-      throw new Error(describeTranscodeFailure(logs.join('\n')))
+      throw new Error(describeAudioFailure(logs.join('\n')))
     }
 
     const output = await target.readFile(job.outputName)
@@ -162,13 +145,10 @@ export async function convertAudio(
       icon: meta.icon,
     }
   } catch (error) {
-    const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
-    if (/[\u3400-\u9fff]/.test(raw)) throw error instanceof Error ? error : new Error(raw)
-    const detail = [raw, ...logs].join('\n')
-    if (/Invalid data|moov atom|could not find codec|Error opening|End of file|Invalid argument|Decoder .* not found|memory|allocat|too large|out of bounds|Unknown encoder|Encoder .* not found|not supported/i.test(detail)) {
-      throw new Error(describeTranscodeFailure(detail))
-    }
-    throw new Error(describeTranscodeFailure(detail), { cause: error })
+    const raw = getRawErrorMessage(error)
+    if (raw && hasChineseText(raw)) throw error instanceof Error ? error : new Error(raw)
+    const detail = [raw, ...logs].filter(Boolean).join('\n')
+    throw new Error(describeAudioFailure(detail), { cause: error })
   } finally {
     activeProgress = null
     target.off('log', onLog)

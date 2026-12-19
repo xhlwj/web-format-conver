@@ -11,8 +11,6 @@ const props = withDefaults(defineProps<{
   /** 模块标识：决定根节点类名（如 pdf-workspace）与上传区固定高度断点 */
   variant: WorkspaceVariant
   upload: UploadZoneConfig
-  /** 上传区 key，切换功能时传入 operation 以重置拖拽状态 */
-  uploadKey?: string | number
   tasks: WorkspaceTask[]
   isProcessing: boolean
   emptyDescription?: string
@@ -24,7 +22,6 @@ const props = withDefaults(defineProps<{
   estimateSize?: (task: WorkspaceTask) => number | undefined
   actions: WorkspaceQueueActions
 }>(), {
-  uploadKey: undefined,
   emptyDescription: '还没有转换任务',
   emptyHint: '添加文件后，可在这里查看进度与下载结果',
   note: '',
@@ -61,7 +58,6 @@ async function handleDownloadAll(): Promise<void> {
 <template>
   <div class="module-workspace" :class="[`${variant}-workspace`, `module-workspace--${variant}`, { 'has-tasks': tasks.length > 0 }]">
     <UploadZone
-      :key="uploadKey ?? variant"
       :accept="upload.accept"
       :icon="upload.icon"
       :title="upload.title"

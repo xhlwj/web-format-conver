@@ -13,23 +13,10 @@
   backdrop-filter: blur(16px) saturate(165%);
 }
 
-.surface-card {
-  border: 0;
-  box-shadow: var(--shadow-card);
-}
-
-.muted-text {
-  color: var(--text-muted);
-}
-
 /* 支持 SVG 位移滤镜的浏览器：用采样位移模拟真实玻璃折射。 */
 @supports (backdrop-filter: url(#glass-refraction)) {
   .glass-refract {
     backdrop-filter: url(#glass-refraction);
-  }
-
-  .glass-refract--soft {
-    backdrop-filter: url(#glass-refraction-soft);
   }
 
   .glass-refract--strong {
@@ -48,7 +35,6 @@
 @media (max-width: 900px), (hover: none) and (pointer: coarse) {
   .glass-surface,
   .glass-refract,
-  .glass-refract--soft,
   .glass-refract--strong,
   .glass-droplet {
     -webkit-backdrop-filter: none;

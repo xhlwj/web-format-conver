@@ -1,49 +1,38 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useMessage } from 'naive-ui'
 import { storeToRefs } from 'pinia'
+import { computed } from 'vue'
 import ModuleWorkspace from './ModuleWorkspace.vue'
 import PdfSettingsPanel from './PdfSettingsPanel.vue'
+import { useWorkspaceUpload } from '../composables/useWorkspaceUpload'
 import { usePdfStore } from '../stores/pdf'
-import type { PdfOperation } from '../types/pdf'
 import type { UploadZoneConfig, WorkspaceQueueActions, WorkspaceTask } from '../types/workspace'
 import { estimatePdfOutputSize } from '../utils/estimate'
-import { IMAGE_ACCEPT, IMAGE_FORMATS, INPUT_FORMAT_ORDER } from '../utils/file'
-import { PDF_ACCEPT } from '../utils/pdf'
+import { IMAGE_FORMATS, INPUT_FORMAT_ORDER } from '../utils/file'
+import { PDF_UPLOAD_ACCEPT } from '../utils/pdf'
 
 const pdfStore = usePdfStore()
 const { operation, currentTasks, isProcessing } = storeToRefs(pdfStore)
-const message = useMessage()
+const handleWorkspaceFiles = useWorkspaceUpload()
 
 const imageLabels = INPUT_FORMAT_ORDER.map((format) => IMAGE_FORMATS[format].label)
 
 const NOTICE = '提示：PDF 处理全部在本地完成，大文件或高清晰度导出会占用较高内存；不支持扫描版 PDF 文字识别（OCR）与 PDF 高质量转 Word。'
 
+// 上传区统一接收图片与 PDF，添加后由 store 自动识别类型并切换到对应功能；
+// 当前功能存在未完成任务时只接收同类型文件，提示文案随锁定状态动态变化
 const upload = computed<UploadZoneConfig>(() => {
-  if (operation.value === 'images-to-pdf') {
-    return {
-      accept: IMAGE_ACCEPT,
-      icon: 'lucide:images',
-      title: '拖拽图片到这里',
-      activeTitle: '松开添加图片',
-      hint: '支持一次添加多张图片',
-      formats: imageLabels,
-      ariaLabel: '选择或拖拽图片生成 PDF',
-    }
-  }
-  const copy: Record<Exclude<PdfOperation, 'images-to-pdf'>, { icon: string; hint: string; ariaLabel: string }> = {
-    'pdf-to-images': { icon: 'lucide:file-image', hint: '支持一次添加多个 PDF', ariaLabel: '选择或拖拽 PDF 导出图片' },
-    merge: { icon: 'lucide:files', hint: '按顺序添加多个 PDF 文件', ariaLabel: '选择或拖拽 PDF 进行合并' },
-    split: { icon: 'lucide:file-text', hint: '支持一次添加多个 PDF 文件', ariaLabel: '选择或拖拽 PDF 进行拆分' },
-  }
+  const lockedKind = pdfStore.activeInputKind
+  let hint = '自动识别并切换功能，同一任务仅限同类型文件'
+  if (lockedKind === 'image') hint = '当前任务仅支持继续添加图片'
+  else if (lockedKind === 'pdf') hint = '当前任务仅支持继续添加 PDF'
   return {
-    accept: PDF_ACCEPT,
-    icon: copy[operation.value].icon,
-    title: '拖拽 PDF 到这里',
-    activeTitle: '松开添加 PDF',
-    hint: copy[operation.value].hint,
-    formats: ['PDF'],
-    ariaLabel: copy[operation.value].ariaLabel,
+    accept: PDF_UPLOAD_ACCEPT,
+    icon: 'lucide:file-up',
+    title: '拖拽图片或 PDF 到这里',
+    activeTitle: '松开添加文件',
+    hint,
+    formats: ['PDF', ...imageLabels],
+    ariaLabel: '选择或拖拽图片或 PDF，自动切换到对应功能',
   }
 })
 
@@ -54,25 +43,13 @@ const actions: WorkspaceQueueActions = {
 }
 
 function estimateSize(task: WorkspaceTask): number | undefined {
-  // 仅 PDF 任务带有 files 字段；PDF 合并与图片转 PDF 可估算，其余操作返回 undefined
-  if (!('files' in task)) return undefined
+  // PDF 合并与图片转 PDF 可估算，其余操作返回 undefined
+  if (task.module !== 'pdf') return undefined
   return estimatePdfOutputSize(task)
 }
 
 function handleFiles(files: File[]): void {
-  if (files.length === 0) return
-  const currentOperation = operation.value
-  const result = pdfStore.addFiles(files)
-  if (result.accepted > 0) {
-    if (currentOperation === 'images-to-pdf') message.success(`已添加 ${result.accepted} 张图片到当前 PDF 批次`)
-    else if (currentOperation === 'merge') message.success(`已添加 ${result.accepted} 个 PDF 到合并列表`)
-    else message.success(`已添加 ${result.accepted} 个 PDF 任务`)
-  }
-  if (result.rejected.length > 0) {
-    const preview = result.rejected.slice(0, 2).join('、')
-    message.warning(`不支持：${preview}${result.rejected.length > 2 ? ` 等 ${result.rejected.length} 个文件` : ''}`)
-  }
-  if (result.largeFiles.length > 0) message.warning('检测到大文件，PDF 处理时可能占用较高内存')
+  handleWorkspaceFiles('pdf', files)
 }
 </script>
 
@@ -80,7 +57,6 @@ function handleFiles(files: File[]): void {
   <ModuleWorkspace
     variant="pdf"
     :upload="upload"
-    :upload-key="operation"
     :tasks="currentTasks"
     :is-processing="isProcessing"
     empty-description="还没有 PDF 任务"

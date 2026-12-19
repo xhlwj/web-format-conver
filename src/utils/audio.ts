@@ -1,5 +1,5 @@
-import { getFileExtension } from './file'
-import { getFileBaseName } from './pdf'
+import { getFileBaseName, getFileExtension } from './file'
+import { getRawErrorMessage, hasChineseText } from './error'
 import type {
   AudioInputFormat,
   AudioOutputFormat,
@@ -165,10 +165,6 @@ export function getAudioInputMime(format: AudioInputFormat): string {
   return FORMAT_MIME[format]
 }
 
-export function getAudioInputLabel(format: AudioInputFormat): string {
-  return AUDIO_INPUT_FORMATS[format].label
-}
-
 export function getAudioOutputName(fileName: string, format: AudioOutputFormat): string {
   return `${getFileBaseName(fileName)}.${AUDIO_OUTPUT_META[format].extension}`
 }
@@ -221,16 +217,34 @@ export function buildAudioQualityLabel(inputFormat: AudioInputFormat | undefined
   return `${action} ${meta.label} · ${getAudioQualityBitrate(options.quality)} kbps`
 }
 
-/** 将 ffmpeg / 加载引擎等错误统一为中文提示，保留调用方主动抛出的中文信息。 */
-export function getAudioErrorMessage(error: unknown, fallback = '音频转换失败，请重试'): string {
-  const message = error instanceof Error ? error.message.trim() : typeof error === 'string' ? error.trim() : ''
-  if (!message) return fallback
-  if (/[\u3400-\u9fff]/.test(message)) return message
-  if (/Invalid data|moov atom|could not find codec|Error opening|End of file|Invalid argument/i.test(message)) {
+function matchAudioFailure(detail: string): string | undefined {
+  if (/does not contain any stream|matches no streams|Output file .* does not contain any stream/i.test(detail)) {
+    return '无法解析该音频文件，请确认文件完整、未加密且包含可用的音频轨道'
+  }
+  if (/Invalid data|moov atom|could not find codec|Error opening|End of file|Invalid argument|Decoder .* not found/i.test(detail)) {
     return '无法解析该音频文件，请确认文件完整、未加密且格式受支持'
   }
-  if (/memory|allocat|too large/i.test(message)) {
+  if (/memory|allocat|too large|out of bounds/i.test(detail)) {
     return '音频文件过大或浏览器内存不足，请尝试减小文件后重试'
   }
-  return fallback
+  if (/Unknown encoder|Encoder .* not found|not supported/i.test(detail)) {
+    return '当前转码引擎不支持所选输出格式'
+  }
+  if (/Permission denied|FS error/i.test(detail)) {
+    return '本地转码环境初始化失败，请刷新页面后重试'
+  }
+  return undefined
+}
+
+/** 将 ffmpeg 原始日志归约为面向用户的中文提示。 */
+export function describeAudioFailure(detail: string): string {
+  return matchAudioFailure(detail) ?? '音频转换失败，请确认文件完整且格式受支持'
+}
+
+/** 将 ffmpeg / 加载引擎等错误统一为中文提示，保留调用方主动抛出的中文信息。 */
+export function getAudioErrorMessage(error: unknown, fallback = '音频转换失败，请重试'): string {
+  const message = getRawErrorMessage(error)
+  if (!message) return fallback
+  if (hasChineseText(message)) return message
+  return matchAudioFailure(message) ?? fallback
 }

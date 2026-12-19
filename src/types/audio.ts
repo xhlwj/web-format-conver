@@ -1,4 +1,4 @@
-import type { AddFilesResult, TaskDisplayExtras } from './converter'
+import type { TaskBase } from './task'
 
 export type AudioOutputFormat = 'mp3' | 'wav' | 'ogg' | 'aac'
 export type AudioQuality = 'standard' | 'high' | 'max'
@@ -9,15 +9,9 @@ export interface AudioTaskOptions {
   quality: AudioQuality
 }
 
-export interface AudioTask extends TaskDisplayExtras {
-  id: string
+export interface AudioTask extends TaskBase {
+  module: 'audio'
   file: File
-  name: string
-  size: number
-  type: string
-  status: 'pending' | 'processing' | 'success' | 'error'
-  progress: number
-  addedAt: number
   options?: AudioTaskOptions
   /** 源音频时长（秒），由浏览器元数据探测得到，用于预估输出大小 */
   sourceDuration?: number
@@ -25,11 +19,6 @@ export interface AudioTask extends TaskDisplayExtras {
   sourceSampleRate?: number
   /** 源音频声道数（WAV 输入可直接解析），用于预估 WAV 输出大小 */
   sourceChannels?: number
-  resultBlob?: Blob
-  resultSize?: number
-  resultUrl?: string
-  outputName?: string
-  error?: string
 }
 
 export interface AudioConversionResult {
@@ -38,5 +27,3 @@ export interface AudioConversionResult {
   note: string
   icon: string
 }
-
-export type AudioAddFilesResult = AddFilesResult

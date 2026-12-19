@@ -11,7 +11,6 @@ import {
   NInput,
   NInputNumber,
   NMessageProvider,
-  NPopconfirm,
   NProgress,
   NSelect,
   NSlider,
@@ -19,7 +18,6 @@ import {
   NTooltip,
 } from 'naive-ui'
 import App from './App.vue'
-import 'virtual:uno.css'
 import './style.css'
 
 const naive = create({
@@ -33,7 +31,6 @@ const naive = create({
     NInput,
     NInputNumber,
     NMessageProvider,
-    NPopconfirm,
     NProgress,
     NSelect,
     NSlider,

@@ -1,13 +1,13 @@
 import { defineStore } from 'pinia'
 import { convertAudio } from '../services/audioConverter'
-import type { AddFilesResult } from '../types/converter'
+import type { AddFilesResult } from '../types/task'
 import type {
   AudioOutputFormat,
   AudioQuality,
   AudioTask,
   AudioTaskOptions,
 } from '../types/audio'
-import { createTaskId } from '../utils/file'
+import { createTaskId, isSameFile } from '../utils/file'
 import {
   AUDIO_LARGE_FILE_THRESHOLD,
   AUDIO_OUTPUT_META,
@@ -17,19 +17,13 @@ import {
   isSupportedAudioFile,
 } from '../utils/audio'
 import { probeAudioMeta } from '../utils/audioMeta'
+import { drainPendingTasks, revokeTaskObjectUrls } from './taskQueue'
 
 interface AudioState {
   format: AudioOutputFormat
   quality: AudioQuality
   tasks: AudioTask[]
   isProcessing: boolean
-}
-
-function revokeTaskUrls(task: AudioTask): void {
-  if (task.resultUrl) {
-    URL.revokeObjectURL(task.resultUrl)
-    task.resultUrl = undefined
-  }
 }
 
 export const useAudioStore = defineStore('audio', {
@@ -50,17 +44,24 @@ export const useAudioStore = defineStore('audio', {
 
     addFiles(fileList: File[] | FileList): AddFilesResult {
       const files = Array.from(fileList)
-      const result: AddFilesResult = { accepted: 0, rejected: [], largeFiles: [] }
+      const result: AddFilesResult = { accepted: 0, rejected: [], duplicates: [], largeFiles: [] }
+      const seenFiles = this.tasks.map((task) => task.file)
 
       for (const file of files) {
         if (!isSupportedAudioFile(file)) {
           result.rejected.push(file.name)
           continue
         }
+        if (seenFiles.some((item) => isSameFile(item, file))) {
+          result.duplicates.push(file.name)
+          continue
+        }
+        seenFiles.push(file)
         if (file.size >= AUDIO_LARGE_FILE_THRESHOLD) result.largeFiles.push(file.name)
         const inputFormat = getAudioInputFormat(file)
         const task: AudioTask = {
           id: createTaskId(),
+          module: 'audio',
           file,
           name: file.name,
           size: file.size,
@@ -89,11 +90,7 @@ export const useAudioStore = defineStore('audio', {
       if (this.isProcessing) return
       this.isProcessing = true
       try {
-        let nextTask = this.tasks.find((task) => task.status === 'pending')
-        while (nextTask) {
-          await this.processTask(nextTask.id)
-          nextTask = this.tasks.find((task) => task.status === 'pending')
-        }
+        await drainPendingTasks(() => this.tasks, (id) => this.processTask(id))
       } finally {
         this.isProcessing = false
       }
@@ -103,7 +100,7 @@ export const useAudioStore = defineStore('audio', {
       const task = this.tasks.find((item) => item.id === id)
       if (!task || task.status === 'processing') return
 
-      revokeTaskUrls(task)
+      revokeTaskObjectUrls(task)
       const options = this.getOptions()
       const meta = AUDIO_OUTPUT_META[options.format]
       Object.assign(task, {
@@ -129,7 +126,6 @@ export const useAudioStore = defineStore('audio', {
           progress: 100,
           resultBlob: result.blob,
           resultSize: result.blob.size,
-          resultUrl: URL.createObjectURL(result.blob),
           outputName: result.outputName,
           note: result.note,
           icon: result.icon,
@@ -155,12 +151,12 @@ export const useAudioStore = defineStore('audio', {
       const index = this.tasks.findIndex((task) => task.id === id)
       if (index < 0 || this.tasks[index].status === 'processing') return
       const [task] = this.tasks.splice(index, 1)
-      revokeTaskUrls(task)
+      revokeTaskObjectUrls(task)
     },
 
     clearTasks(): void {
       if (this.isProcessing) return
-      for (const task of this.tasks) revokeTaskUrls(task)
+      for (const task of this.tasks) revokeTaskObjectUrls(task)
       this.tasks = []
     },
   },
