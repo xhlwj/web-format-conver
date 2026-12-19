@@ -20,7 +20,7 @@ function getEngineBaseUrl(): string {
 
 /**
  * ffmpeg-core.js / ffmpeg-core.wasm 的加载目录。
- * 配置了 VITE_FFMPEG_CORE_BASE（如 R2 公共地址）时走远端，避免 30.7 MB 的 wasm 超过静态资源单文件限制；
+ * 配置了 VITE_FFMPEG_CORE_BASE（如 CDN 地址）时走远端，避免 30.7 MB 的 wasm 随站点一起分发（GitHub Pages 大陆访问极慢）；
  * worker.js 等轻量运行时始终与站点同源加载。
  */
 function getCoreBaseUrl(): string {

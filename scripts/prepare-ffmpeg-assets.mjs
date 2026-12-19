@@ -1,6 +1,6 @@
 // 将 ffmpeg.wasm 运行时从 node_modules 同步到 public/ffmpeg，供浏览器按需加载。
 // 运行时文件体积较大（core.wasm 约 31 MB），不纳入版本管理；执行 npm run dev / build 前会自动运行。
-// 若配置了 VITE_FFMPEG_CORE_BASE（R2 公共地址），则 ffmpeg-core.js / ffmpeg-core.wasm 改为从远端加载，不再打进 dist。
+// 若配置了 VITE_FFMPEG_CORE_BASE（远端 CDN 地址），则 ffmpeg-core.js / ffmpeg-core.wasm 改为从远端加载，不再打进 dist。
 import { copyFileSync, existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,7 +17,7 @@ const localAssets = [
   ['@ffmpeg/ffmpeg/dist/esm/utils.js', 'utils.js'],
 ]
 
-// 体积较大的核心文件（core.wasm 约 30.7 MiB，超过 Cloudflare 单文件 25 MiB 限制）
+// 体积较大的核心文件（core.wasm 约 30.7 MiB，不随站点产物打包）
 const coreAssets = [
   ['@ffmpeg/core/dist/esm/ffmpeg-core.js', 'ffmpeg-core.js'],
   ['@ffmpeg/core/dist/esm/ffmpeg-core.wasm', 'ffmpeg-core.wasm'],
