@@ -1,0 +1,79 @@
+/* 图片设置面板专属样式：公共面板样式见 styles/settings-panel.css。 */
+
+.operation-switch {
+  margin-bottom: 22px;
+}
+
+.compression-segment {
+  margin-top: 2px;
+}
+
+/* 质量滑块：固定高度槽位内做液态显现，不参与高度计算，避免切换无损/有损时整页跳动。 */
+.quality-slot {
+  height: 94px;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.quality-slot.is-visible {
+  pointer-events: auto;
+}
+
+.quality-slot-inner {
+  height: 100%;
+  opacity: 0;
+  transform: translateY(-10px) scale(0.98);
+  filter: blur(6px);
+  transition:
+    opacity 0.34s ease,
+    transform 0.62s cubic-bezier(0.22, 1.12, 0.36, 1),
+    filter 0.42s ease;
+  will-change: transform, opacity;
+}
+
+.quality-slot.is-visible .quality-slot-inner {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0);
+}
+
+.quality-setting {
+  padding-top: 2px;
+  margin-bottom: 0;
+}
+
+.quality-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 20px;
+  margin-bottom: 8px;
+}
+
+.quality-label .field-label {
+  margin: 0;
+}
+
+.quality-label > span:last-child {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 20px;
+}
+
+.quality-label strong {
+  color: var(--brand);
+  font-size: 15px;
+}
+
+.quality-setting :deep(.n-slider) {
+  display: block;
+  margin: 12px 0 10px;
+}
+
+.quality-extremes {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 16px;
+}

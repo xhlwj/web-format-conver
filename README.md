@@ -1,134 +1,127 @@
-# 本地格式转换工具
+# 本地格式转换工具 · Local Convert
 
-基于 PRD 实现的纯网页本地文件转换工具。当前已上线 **图片模块**、**PDF 工具模块** 与 **办公文档模块**：图片支持 **10 种主流输入格式（JPG / PNG / WebP / AVIF / HEIC / GIF / BMP / TIFF / SVG / ICO）与 8 种输出格式（JPG / PNG / WebP / AVIF / GIF / BMP / TIFF / ICO）互转与压缩**；PDF 支持图片批量转 PDF、PDF 页面导出为图片、PDF 合并与 PDF 拆分；办公文档支持 **XLSX / XLS / CSV / JSON 表格互转** 与 **DOCX 转 HTML / TXT**。所有文件均在浏览器本地处理，不会上传到服务器。
+> 无服务器、零上传的浏览器端文件格式转换工具。图片、PDF、办公文档与音频全部在本地完成处理。
 
-## 已实现功能
+![界面预览](docs/preview.png)
 
-- 点击选择与页面级拖拽批量导入图片
-- 文件格式校验与大文件内存提示
-- 独立的“格式转换”功能：支持 JPG、PNG、WebP、AVIF、GIF、BMP、TIFF、ICO 输出，使用高质量输出并保持原始尺寸
-- 独立的“图片压缩”功能：保留原图格式，支持无损 / 有损模式与 0–100 质量调节
-- 玻璃材质视觉、液态过渡动画、浅色 / 深色模式与移动端适配
-- 独立 Web Worker 处理图片，避免阻塞页面交互
-- Pinia 串行任务队列：待处理、处理中、成功、失败
-- 转换进度、失败原因、失败重试、单项移除、清空列表
-- 转换结果图片预览、原始 / 输出大小与体积变化
-- 单文件下载、全部成功文件打包 ZIP（自动处理同名文件）
-- Naive UI 主题变量、响应式布局、浅色 / 深色模式
-- PDF 工具（2×2 卡片切换，各工具独立任务队列）：
-  - **图片转 PDF**：按添加顺序每张图片一页，支持 A4 自动横竖版 / 原始尺寸与四档页边距；透明区域填充白色，大图等比缩放适配页面
-  - **PDF 转图片**：逐页导出 PNG / JPG / WebP，支持 1× / 2× / 3× 清晰度；单页直接输出图片，多页自动打包 ZIP 并带首页缩略图
-  - **PDF 合并**：按添加顺序合并多个 PDF，保留原始页面尺寸与矢量内容
-  - **PDF 拆分**：支持每 N 页拆分、逐页拆分与自定义页码范围（如 `1-3, 5, 8-10`）；多个输出自动打包 ZIP
-  - 加密 / 损坏 PDF 中文错误提示、内存保护阈值、PDF 任务列表与批量下载
-  - 桌面双列与移动端单列自适应；切换 PDF 工具与设置项时上传区、设置区和按钮位置保持固定
-- 办公文档（复用上传区、卡片分段、任务列表与下载封装，独立任务队列）：
-  - **表格互转**：输入 XLSX / XLS / CSV / JSON，输出 XLSX / CSV / JSON；默认读取第一个工作表，多工作表文件会在任务备注中提示；CSV 输出带 UTF-8 BOM，CSV 输入保留前导 0 等原始文本
-  - **DOCX 转文本**：导出带基础排版样式的完整 HTML 文档或纯文本 TXT；支持正文段落与表格文字提取
-  - 输入与目标格式相同、空文件、损坏内容、旧版 `.doc` 与空文档均给出中文提示
-  - 桌面双列与移动端单列自适应；切换办公文档工具与目标格式时上传区、设置区和按钮位置保持固定
-- 音频模块按迭代计划保留入口与功能说明
+[![Vue](https://img.shields.io/badge/Vue-3-42b883?logo=vue.js&logoColor=white)](https://vuejs.org)
+[![Vite](https://img.shields.io/badge/Vite-6-646cff?logo=vite&logoColor=white)](https://vite.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![License](https://img.shields.io/badge/License-MIT-0f8a6c)](#)
+
+GitHub：[xhlwj/web-format-conver](https://github.com/xhlwj/web-format-conver)
+
+---
+
+## 功能总览
+
+| 模块 | 能力 |
+| --- | --- |
+| **图片转换** | 10 种输入格式 `JPG / PNG / WebP / AVIF / HEIC / GIF / BMP / TIFF / SVG / ICO`，8 种输出格式互转；独立压缩功能，保留原格式，支持无损 / 有损与 0–100 质量调节 |
+| **PDF 工具** | 图片转 PDF、PDF 转图片（PNG / JPG / WebP，1×–3×）、PDF 合并、PDF 拆分（每 N 页 / 逐页 / 自定义范围） |
+| **办公文档** | 表格互转：`XLSX / XLS / CSV / JSON → XLSX / CSV / JSON`；Word 转文本：`DOCX / 旧版 DOC → HTML / TXT / Markdown` |
+| **音频转换** | 10 种输入格式；输出 `MP3 / WAV / OGG / AAC (.m4a)`，标准 / 高品质 / 极高码率切换 |
+
+**通用能力**：点击与全局拖拽批量导入 · 串行队列与实时进度 · 失败重试与单项移除 · 结果预览与体积对比 · 单文件下载与 ZIP 打包 · 浅色 / 深色主题 · 玻璃拟态视觉与移动端适配 · 大文件内存提示。
+
+---
 
 ## 技术栈
 
-Vue 3 · Vite · TypeScript · Pinia · Naive UI · UnoCSS · Iconify · JSZip · FileSaver · @jsquash/avif · gifenc · utif · heic-to · pdf-lib · pdfjs-dist · xlsx (SheetJS) · mammoth
+`Vue 3` · `Vite` · `TypeScript` · `Pinia` · `Naive UI` · `UnoCSS` · `Iconify` · `JSZip` · `FileSaver` · `@jsquash/avif` · `gifenc` · `utif` · `heic-to` · `pdf-lib` · `pdfjs-dist` · `xlsx` · `mammoth` · `ffmpeg.wasm`
 
-## 本地运行
+---
 
-环境要求：Node.js 20.19+，推荐最新版 Chrome、Edge 或 Firefox。
+## 快速开始
 
-```powershell
+环境要求：Node.js 20.19+，推荐最新版 Chrome / Edge / Firefox。
+
+```bash
 npm install
-npm run dev
+npm run dev        # 开发服务 http://localhost:5173
+npm run build      # 类型检查 + 生产构建（输出 dist/）
+npm test           # 单元测试
+npm run preview    # 预览生产构建
 ```
 
-开发服务默认地址：`http://localhost:5173`。
+`dist/` 为纯静态文件，可直接部署到 Vercel、GitHub Pages 或任意静态托管。
 
-```powershell
-# 类型检查 + 生产构建
-npm run build
+> **音频运行时**：`ffmpeg-core.wasm`（约 31 MB）不纳入版本管理。`dev` / `build` 前会自动通过 `scripts/prepare-ffmpeg-assets.mjs` 从 `node_modules` 同步到 `public/ffmpeg/`；也可手动执行 `npm run prepare:ffmpeg`。首次转码时才按需加载，不占用首屏体积。
 
-# 运行单元测试
-npm test
+---
 
-# 预览生产构建
-npm run preview
-```
+## 模块说明
 
-构建产物位于 `dist/`，可直接部署到 Vercel、GitHub Pages 或静态对象存储。
+### 图片
+
+- **格式转换**：独立功能，不提供质量参数，统一高质量输出并保持原始尺寸，不放大图片。
+- **图片压缩**：保留原图格式，压缩与转换分开。
+  - 无损：PNG / BMP / TIFF 无损保存像素；JPG 直接清理 EXIF 等元数据；ICO 无损重封装（超过 256×256 时缩小并提示）；WebP / AVIF / 静态 GIF 为高质量重编码并给出提示；SVG / HEIC 不支持压缩。
+  - 有损：通过质量参数控制 JPG / WebP / AVIF 等输出体积；PNG / BMP / TIFF / ICO 的质量滑块不改变输出。
+- 透明图片转 JPG / GIF / BMP 时透明区域填充为白色；GIF 输出静态首帧（最多 256 色）。
+- TIFF 输出未压缩 RGBA，体积较大，不提供页面内预览但可下载；ICO 最大 256×256；SVG 最大边 4096；AVIF / HEIC 编解码依赖按需加载的 WASM。
+
+### PDF
+
+- 全程本地处理：`pdf-lib` 负责生成、合并、拆分与页面读取，`pdfjs-dist` 负责渲染页面为 Canvas。
+- **图片转 PDF**：按顺序每图一页，支持 A4 自动横竖版 / 原始尺寸与四档页边距；透明区域填白；支持图片模块全部 10 种输入格式。
+- **PDF 转图片**：单页直接输出，多页自动打包 ZIP；单张 Canvas 超过约 3600 万像素或最长边超过 10000 像素时自动降低倍率保护内存。
+- **PDF 合并**：保留原始页面尺寸、旋转与矢量内容，不做额外压缩。
+- **PDF 拆分**：范围为空、格式错误、起止颠倒、越界或重叠均给出中文提示。
+- 不支持扫描版 PDF 的 OCR 与 PDF 高质量转 Word；加密 PDF 会提示先解除密码保护。
+
+### 办公文档
+
+- **表格互转**：默认转换第一个工作表，多工作表会在任务备注提示；旧版 `.xls` 转 XLSX 输出到 `Sheet1`。
+  - CSV 输出带 UTF-8 BOM，输入保留 `00123` 等前导 0 的原始文本。
+  - JSON 支持对象数组、二维数组、单对象与原始值数组；嵌套结构序列化为字符串；表格转 JSON 自动以首行为表头并补全空 / 重复表头。
+- **Word 转文本**：支持 `.docx` 与旧版 `.doc`。
+  - HTML：输出带基础排版样式的独立网页；TXT：纯文本正文。
+  - Markdown：DOCX 转换标题、段落、强调、链接、列表与 GFM 表格；旧版 DOC 按行转段落并转义 Markdown 语法。
+  - 旧版 `.doc` 仅提取正文文本（含域结果与表格行分隔），不还原复杂排版；不支持 Word 95 更早版本与加密文档。
+- 输入与目标格式相同、空文件、损坏内容、空文档均有中文提示；无法稳定实现 Word / PPT 互转与复杂排版还原。
+
+### 音频
+
+- 基于 `ffmpeg.wasm` 独立 Worker 转码，输出格式与编码：
+
+| 输出 | 编码 | 码率 / 质量档位 |
+| --- | --- | --- |
+| `MP3` | `libmp3lame` | 128 / 192 / 320 kbps 固定码率 |
+| `WAV` | `pcm_s16le` | 无损，无码率档位 |
+| `OGG` | `libvorbis` VBR | 标准 q4 / 高品质 q6 / 极高 q8 |
+| `AAC` → `.m4a` | 原生 `aac` + faststart | 128 / 192 / 320 kbps |
+
+- 输入支持：`MP3 / WAV / OGG / AAC / M4A / FLAC / OPUS / WMA / AIFF / AMR`（扩展名优先于 MIME 判断）。
+- 保留原始采样率与声道，移除源文件元数据，仅转码第一条音轨。
+- 不支持视频、加密音频、DRM 音频及裁剪 / 混音 / 变速等编辑能力；空文件、损坏文件、无音轨、内存不足均有中文提示。
+
+---
 
 ## 项目结构
 
 ```text
 src/
-├── components/            # 上传、参数、任务列表与图片 / PDF / 办公文档模块页面
-├── services/              # Worker 调用封装（图片转换、PDF 处理、表格转换与 DOCX 解析）
-├── stores/                # converter.ts 图片队列；pdf.ts PDF 分桶队列；office.ts 办公文档分桶队列
-├── types/                 # 任务、选项、PDF / 办公文档操作与 Worker 消息类型
-├── utils/                 # 图片格式元信息、文件校验与命名、PDF / 表格工具函数、下载
-├── workers/image.worker.ts    # 本地图片解码、绘制与编码（含多格式 WASM / 自写编解码）
-├── workers/pdf.worker.ts      # pdf-lib 生成 / 合并 / 拆分 PDF，避免阻塞主线程
-├── workers/officeTable.worker.ts # xlsx 解析与表格格式转换
-├── workers/docx.worker.ts     # mammoth 解析 DOCX，输出 HTML 片段或纯文本
-├── tests/                 # 工具函数、图片格式编解码、JPEG 元数据处理与 PDF / 办公文档测试
-├── App.vue                # 主题入口
-└── style.css              # 全局设计变量
+├── components/        # 页面外壳、四个模块工作区 / 设置面板、 UploadZone / GlassSegmented / TaskList 等公共组件
+├── composables/       # useTheme 等组合式逻辑
+├── styles/            # 样式与业务解耦：全局 tokens / glass / transitions + components 独立 CSS
+├── services/          # Worker 调用封装与 ffmpeg.wasm 音频转码服务
+├── stores/            # Pinia：图片 / PDF / 办公文档 / 音频四条独立任务队列
+├── types/             # 任务、选项、Worker 消息与工作区公共类型
+├── utils/             # 格式元信息、文件校验、PDF / 表格 / DOC 解析、HTML 转 Markdown、下载
+├── workers/           # image / pdf / officeTable / docx 四个 Web Worker
+├── tests/             # 单元测试
+├── App.vue
+└── style.css          # 全局样式入口
+scripts/
+└── prepare-ffmpeg-assets.mjs
 ```
 
-## PDF 工具说明
-
-- 所有 PDF 处理都在浏览器本地完成：`pdf-lib` 负责生成、合并、拆分与页面读取，`pdfjs-dist` 负责将 PDF 页面渲染为 Canvas 图片。
-- **图片转 PDF**：支持当前图片模块的全部 10 种输入格式；不支持的浏览器图片格式会先转为位图再用 JPEG 嵌入，页面尺寸可固定 A4 或跟随图片原始尺寸。
-- **PDF 转图片**：输出 PNG / JPG / WebP，清晰度 1× / 2× / 3×；单张 Canvas 面积超过约 3600 万像素或最长边超过 10000 像素时会自动降低渲染倍率以保证内存安全。
-- **PDF 合并**：按添加顺序合并，保留原始页面尺寸、旋转与矢量内容，不做额外压缩。
-- **PDF 拆分**：每 N 页拆分、逐页拆分或自定义页码范围；范围为空、格式错误、起始页大于结束页、超出总页数或存在重叠时会给出中文提示。
-- 加密 PDF 会提示先解除密码保护；损坏或非 PDF 文件会给出无法解析提示。
-- 不支持扫描版 PDF 文字识别（OCR）与 PDF 高质量转 Word。
-
-## 办公文档说明
-
-- 所有办公文档转换都在浏览器本地 Worker 中完成：`xlsx`（SheetJS）负责表格读写，`mammoth` 负责解析 DOCX 正文与表格。
-- **表格互转**：输入支持 `.xlsx`、`.xls`、`.csv`、`.json`，目标格式支持 XLSX / CSV / JSON（输入与目标格式相同时会提示切换）。默认只转换第一个工作表；旧版 `.xls` 转 XLSX 时输出到 `Sheet1`。
-- **CSV 处理**：输出统一带 UTF-8 BOM，方便 Excel 直接打开中文；输入保留原始文本（如 `00123` 等前导 0 不会丢失），并正确解析带逗号、引号的字段。
-- **JSON 处理**：支持对象数组、二维数组、单对象与原始值数组；对象数组自动合并字段，嵌套对象 / 数组会序列化为 JSON 字符串；表格转 JSON 以首行为表头，空表头与重复表头会自动补全。
-- **DOCX 转文本**：HTML 输出为可独立打开的完整网页（内嵌基础排版样式、标题与表格样式）；TXT 使用 Mammoth 提取纯文本。仅支持 `.docx`，旧版 `.doc` 会提示先另存为 `.docx`。
-- 限制：受浏览器能力限制，**无法稳定实现 Word、PPT 互转、复杂排版还原**；复杂分栏、页眉页脚、批注、文本框等版式会被简化，加密文档暂不支持。
-
-## 无损模式说明
-
-“无损”仅属于图片压缩功能，压缩会保留每张图片的原格式。不同格式的实现方式如下，界面会同步给出提示：
-
-- **PNG / BMP / TIFF**：无损保存解码后的像素；PNG 会清理不必要元数据，文件不一定比原图小。
-- **JPG**：直接删除 EXIF、IPTC 和注释等元数据，不重新编码压缩扫描数据；保留 ICC 色彩配置。
-- **ICO**：无损重新封装；若原图超过 256×256 会被等比缩小，此时界面会提示为“高质量重编码”。
-- **WebP**：使用浏览器原生最高质量编码，可清理元数据，但不承诺数学意义上的逐位无损，界面显示为“高质量重编码”。
-- **AVIF**：使用 AVIF 最高画质编码；由于 YUV 色彩往返有轻微舍入，界面同样显示为“高质量重编码”。
-- **GIF（静态单帧）**：高质量重编码并保留 256 色调色板；动态 GIF 为避免丢失动画暂不支持压缩。
-- **SVG / HEIC**：SVG 为矢量图请使用“格式转换”导出为位图；HEIC 暂不支持直接压缩。
-
-格式转换是独立功能，不提供压缩模式或质量参数，统一使用高质量输出。各格式转换补充说明：
-
-- **GIF**：输出静态首帧，最多 256 色，透明区域填充为白色。
-- **BMP / JPG**：输出 24 位无损 / 高质量位图，透明区域合成为白色背景。
-- **TIFF**：未压缩 RGBA 输出，保留透明通道，文件体积较大。
-- **ICO**：输出 PNG 内嵌的 ICO 图标，最大 256×256，超出等比缩小并保留透明，最多作为网站 / 应用图标使用。
-- **AVIF / HEIC**：编解码依赖按需加载的 WASM 模块，首次处理会稍慢；HEIC 解码优先使用浏览器原生能力，不支持时自动加载解码器。
-- **SVG**：按 width / height / viewBox 栅格化，最大边 4096，超出等比缩小。
-
-有损模式通过编码器的质量参数控制输出体积和质量（AVIF、WebP、JPG 等）；PNG、BMP、TIFF、ICO 的质量滑块不改变输出。某些简单图片或已经高度压缩的图片，重新编码后体积可能增大。
+---
 
 ## 隐私与限制
 
-- 没有后端接口，不会发起文件上传请求。
-- 文件与结果保存在当前页面内存中，刷新或关闭页面后任务会清空，请及时下载。
-- 大图解码所需内存主要取决于像素数量，而非压缩后的文件大小。
-- 透明图片转 JPG、GIF、BMP 时，透明区域会合成为白色背景。
-- 格式转换不会放大图片尺寸；ICO 输出限制在 256×256 以内。
-- TIFF 结果不提供页面内缩略图预览，但可正常下载；其余输出格式支持结果预览。
-- PDF 处理全部在本地完成；大文件或 PDF 高清晰度导出会占用较高内存，处理期间请勿刷新页面。
-- 办公文档转换全部在本地完成；无法稳定实现 Word、PPT 互转、复杂排版还原，不支持旧版 `.doc` 与加密文档。
-- 当前已实现图片、PDF 与办公文档工具；音频转换仅保留规划入口，不代表已实现。
-
-## 后续迭代
-
-1. 三期：主流音频转换（MP3 / WAV / OGG / AAC 等），以及交互动效升级。
+- **无后端、无上传**：所有处理在当前页面内存中完成，刷新或关闭页面后任务与结果清空，请及时下载。
+- 大文件内存占用高，浏览器卡顿时请减少批量数量；处理期间请勿刷新页面。
+- 文件不上传，但首次音频转码会从当前站点加载本地 `ffmpeg-core.wasm`，不请求第三方 CDN。
+- 各模块的格式限制与降级策略见上方「模块说明」。

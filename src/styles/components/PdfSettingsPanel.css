@@ -1,0 +1,28 @@
+/* PDF 设置面板专属样式：公共面板样式见 styles/settings-panel.css。 */
+
+.pdf-field-grid :deep(.n-input) {
+  background: var(--glass-sheen), var(--glass-bg-soft) !important;
+  box-shadow: var(--shadow-xs) !important;
+  border-radius: 13px;
+  transition: box-shadow 0.3s ease;
+}
+
+.pdf-field-grid :deep(.n-input:hover) {
+  box-shadow: var(--shadow-soft) !important;
+}
+
+.pdf-field-grid :deep(.n-input .n-input__border),
+.pdf-field-grid :deep(.n-input .n-input__state-border) {
+  display: none;
+}
+
+.pdf-field-grid :deep(.n-input__input-el),
+.pdf-field-grid :deep(.n-input__placeholder) {
+  font-size: 13px;
+}
+
+@media (max-width: 420px) {
+  .pdf-field-grid {
+    gap: 8px;
+  }
+}

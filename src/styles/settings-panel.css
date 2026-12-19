@@ -1,0 +1,405 @@
+/* 设置面板公共设计系统：面板外壳、标题、字段、下拉框、提示、开始按钮与摘要卡片。 */
+
+/* ---------- 面板外壳 ---------- */
+
+.settings-panel {
+  min-width: 0;
+  min-height: var(--workspace-min-height);
+  padding: 2px 0 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-panel .panel-heading,
+.settings-panel .panel-heading > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings-panel .panel-heading {
+  min-height: 24px;
+  margin-bottom: 18px;
+}
+
+.settings-panel .panel-heading > div {
+  gap: 8px;
+  justify-content: flex-start;
+  color: var(--brand);
+}
+
+.settings-panel .panel-heading h2 {
+  margin: 0;
+  color: var(--text-main);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 24px;
+}
+
+.settings-panel .panel-heading > span {
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 20px;
+}
+
+.settings-panel .setting-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-panel .setting-pane {
+  min-width: 0;
+}
+
+/* ---------- 面板公共布局：固定高度槽位与双列字段网格 ---------- */
+
+/* 各模块设置区共用同一高度槽位，仅数值不同，通过变量在模块内覆盖 */
+.audio-setting-stage,
+.office-setting-stage,
+.pdf-setting-stage,
+.setting-stage {
+  --setting-stage-height: 124px;
+  min-width: 0;
+  height: var(--setting-stage-height);
+}
+
+.audio-setting-stage,
+.office-setting-stage {
+  --setting-stage-height: 112px;
+}
+
+.audio-field-grid,
+.pdf-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+/* 紧凑的功能切换卡片：PDF 工具与办公文档共用 */
+.settings-panel .glass-segmented.pdf-tools,
+.settings-panel .glass-segmented.office-tools {
+  margin-bottom: 20px;
+}
+
+.settings-panel .glass-segmented.pdf-tools .segment-option,
+.settings-panel .glass-segmented.office-tools .segment-option {
+  min-height: 54px;
+  padding: 7px 10px;
+}
+
+.settings-panel .glass-segmented.pdf-tools .segment-copy strong,
+.settings-panel .glass-segmented.office-tools .segment-copy strong {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.settings-panel .glass-segmented.pdf-tools .segment-copy small,
+.settings-panel .glass-segmented.office-tools .segment-copy small {
+  font-size: 9px;
+  line-height: 14px;
+}
+
+.settings-panel .glass-segmented.pdf-tools .segment-icon,
+.settings-panel .glass-segmented.office-tools .segment-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- 字段 ---------- */
+
+.setting-item {
+  margin: 0;
+  min-width: 0;
+}
+
+.field-label {
+  display: block;
+  min-height: 20px;
+  margin-bottom: 8px;
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: left;
+}
+
+.setting-help {
+  margin: 7px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: left;
+}
+
+/* ---------- 玻璃下拉框 ---------- */
+
+.settings-panel .format-select .n-base-selection {
+  background: var(--glass-sheen), var(--glass-bg-soft) !important;
+  box-shadow: var(--shadow-xs) !important;
+  border-radius: 13px;
+  transition: box-shadow 0.3s ease, transform 0.3s ease;
+}
+
+.settings-panel .format-select .n-base-selection:hover {
+  box-shadow: var(--shadow-soft) !important;
+}
+
+.settings-panel .format-select .n-base-selection-label,
+.settings-panel .format-select .n-base-selection-input {
+  border-radius: 13px;
+}
+
+.settings-panel .format-select .n-base-selection__border,
+.settings-panel .format-select .n-base-selection__state-border {
+  display: none;
+}
+
+.settings-panel .format-select .n-base-selection.n-base-selection--disabled {
+  opacity: 0.88;
+}
+
+/* ---------- 功能说明提示 ---------- */
+
+.mode-notice-wrap {
+  margin: auto 0 16px;
+  height: 70px;
+  display: flex;
+  align-items: flex-end;
+}
+
+.mode-notice-wrap--tall {
+  height: 100px;
+}
+
+.settings-panel .mode-notice {
+  width: 100%;
+  position: static;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  text-align: left;
+  white-space: normal;
+  word-break: break-word;
+  background: var(--glass-sheen), var(--glass-bg-soft) !important;
+  box-shadow: var(--shadow-xs) !important;
+  --n-padding: 11px 13px !important;
+}
+
+.settings-panel .mode-notice,
+.settings-panel .mode-notice .n-alert-body,
+.settings-panel .mode-notice .n-alert-body__content {
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.settings-panel .mode-notice .n-alert-body {
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .audio-setting-stage {
+    --setting-stage-height: 196px;
+  }
+
+  .pdf-setting-stage {
+    --setting-stage-height: 174px;
+  }
+
+  .audio-field-grid,
+  .pdf-field-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .mode-notice-wrap {
+    height: 84px;
+  }
+
+  .mode-notice-wrap.mode-notice-wrap--tall {
+    height: 100px;
+  }
+
+  /* 窄屏下拉框收紧左侧内边距，让选中文本多出 2px 显示空间 */
+  .settings-panel .format-select .n-base-selection .n-base-selection-label {
+    padding-left: 12px;
+  }
+
+  .settings-panel .glass-segmented.pdf-tools .segment-option,
+  .settings-panel .glass-segmented.office-tools .segment-option {
+    padding: 6px 8px;
+    gap: 7px;
+  }
+
+  .settings-panel .glass-segmented.pdf-tools .segment-copy strong,
+  .settings-panel .glass-segmented.office-tools .segment-copy strong {
+    font-size: 11px;
+  }
+
+  .settings-panel .glass-segmented.pdf-tools .segment-copy small,
+  .settings-panel .glass-segmented.office-tools .segment-copy small {
+    font-size: 8.5px;
+  }
+}
+
+/* ---------- 开始按钮与队列说明 ---------- */
+
+.settings-panel .start-button {
+  position: relative;
+  overflow: hidden;
+  color: var(--text-muted) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.04)), var(--glass-bg-soft) !important;
+  box-shadow: var(--shadow-xs) !important;
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1.3, 0.36, 1),
+    box-shadow 0.32s ease,
+    background 0.32s ease !important;
+}
+
+.settings-panel .start-button.is-ready {
+  color: #fff !important;
+  background: linear-gradient(135deg, #24b891 0%, #0f8a6c 54%, #0b7565 100%) !important;
+  box-shadow:
+    0 16px 30px -12px rgba(15, 138, 108, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -3px 8px rgba(0, 54, 42, 0.24) !important;
+}
+
+.settings-panel .start-button.is-ready::before {
+  content: '';
+  position: absolute;
+  inset: 1px 1px 48% 1px;
+  border-radius: 12px 12px 45% 45%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+
+.settings-panel .start-button.is-ready:hover:not(.n-button--disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 20px 36px -12px rgba(15, 138, 108, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.58),
+    inset 0 -3px 8px rgba(0, 54, 42, 0.24) !important;
+}
+
+.settings-panel .start-button.is-ready:active:not(.n-button--disabled) {
+  transform: translateY(1px) scale(0.992);
+}
+
+.settings-panel .start-button .n-button__content,
+.settings-panel .start-button .n-button__icon {
+  position: relative;
+  z-index: 1;
+}
+
+.settings-panel .queue-hint {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  text-align: center;
+  font-size: 10px;
+  line-height: 18px;
+}
+
+/* ---------- 摘要卡片（音频模式卡 / PDF 合并信息卡） ---------- */
+
+.settings-summary-card {
+  --summary-icon-size: 40px;
+  --summary-icon-radius: 13px;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  background: var(--glass-sheen), var(--glass-bg-soft);
+}
+
+.settings-summary-card .mode-icon {
+  flex: 0 0 auto;
+  width: var(--summary-icon-size);
+  height: var(--summary-icon-size);
+  border-radius: var(--summary-icon-radius);
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+  background: var(--glass-sheen), var(--brand-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 6px 14px -8px rgba(15, 138, 108, 0.35);
+}
+
+.settings-summary-card .mode-copy {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.settings-summary-card .mode-copy strong,
+.settings-summary-card .mode-copy small {
+  display: block;
+}
+
+.settings-summary-card .mode-copy strong {
+  color: var(--text-main);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.settings-summary-card .mode-copy small {
+  color: var(--text-muted);
+}
+
+/* 紧凑模式：音频转码摘要 */
+.settings-summary-card--compact {
+  --summary-icon-size: 32px;
+  --summary-icon-radius: 11px;
+  --summary-card-pad-x: 12px;
+  gap: 10px;
+  height: 54px;
+  padding: 7px var(--summary-card-pad-x);
+  margin-bottom: 20px;
+  border-radius: 14px;
+  box-shadow: var(--shadow-xs), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.settings-summary-card--compact .mode-copy strong,
+.settings-summary-card--compact .mode-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-summary-card--compact .mode-copy small {
+  font-size: 9px;
+  line-height: 14px;
+}
+
+.settings-summary-card .mode-tag {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  color: var(--brand);
+  font-size: 9px;
+  line-height: 1;
+  white-space: nowrap;
+  background: var(--glass-sheen), var(--brand-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* 舒适模式：PDF 合并信息卡 */
+.settings-summary-card--comfortable {
+  gap: 12px;
+  min-height: 88px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  box-shadow: var(--shadow-xs);
+}
+
+.settings-summary-card--comfortable .mode-copy small {
+  margin-top: 4px;
+  font-size: 10.5px;
+  line-height: 17px;
+}

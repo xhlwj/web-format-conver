@@ -7,6 +7,7 @@ import {
   getOfficeOutputName,
   getSameFormatMessage,
   getTableSourceFormat,
+  getWordSourceFormat,
   isLegacyDocFile,
   isSupportedDocxFile,
   isSupportedTableFile,
@@ -51,13 +52,19 @@ describe('办公文档识别', () => {
     expect(isSupportedTableFile({ name: 'photo.png', type: 'image/png' })).toBe(false)
   })
 
-  it('仅接受 DOCX，明确拒绝旧版 .doc', () => {
+  it('接受 DOCX 与旧版 .doc，并识别对应版本', () => {
     expect(isSupportedDocxFile({ name: '合同.DOCX', type: '' })).toBe(true)
     expect(isSupportedDocxFile({ name: 'noext', type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })).toBe(true)
-    expect(isSupportedDocxFile({ name: 'old.doc', type: 'application/msword' })).toBe(false)
+    expect(isSupportedDocxFile({ name: 'old.doc', type: 'application/msword' })).toBe(true)
+    expect(isSupportedDocxFile({ name: 'old.DOC', type: '' })).toBe(true)
+    expect(isSupportedDocxFile({ name: 'noext-doc', type: 'application/msword' })).toBe(true)
     expect(isSupportedDocxFile({ name: 'fake.docx.exe', type: '' })).toBe(false)
+    expect(isSupportedDocxFile({ name: 'notes.txt', type: 'text/plain' })).toBe(false)
     expect(isLegacyDocFile({ name: 'old.DOC' })).toBe(true)
     expect(isLegacyDocFile({ name: 'new.docx' })).toBe(false)
+    expect(getWordSourceFormat({ name: 'old.doc', type: '' })).toBe('doc')
+    expect(getWordSourceFormat({ name: 'new.docx', type: '' })).toBe('docx')
+    expect(getWordSourceFormat({ name: 'noext', type: 'application/msword' })).toBe('doc')
   })
 })
 
@@ -71,7 +78,7 @@ describe('办公文档输出命名与错误提示', () => {
   it('同格式转换给出明确中文提示，未知异常按上下文映射', () => {
     expect(getSameFormatMessage('csv', 'csv')).toContain('已经是 CSV 格式')
     expect(getOfficeErrorMessage(new Error('已经是 XLSX 格式'), '失败')).toBe('已经是 XLSX 格式')
-    expect(getOfficeErrorMessage(new Error('Unsupported ZIP'), '失败', 'docx')).toContain('无法解析该 DOCX')
+    expect(getOfficeErrorMessage(new Error('Unsupported ZIP'), '失败', 'docx')).toContain('无法解析该 Word 文档')
     expect(getOfficeErrorMessage(new Error('bad password'), '失败', 'table')).toContain('文件已加密')
     expect(getOfficeErrorMessage(new Error('unknown'), '默认失败', 'table')).toBe('无法解析该表格文件，请确认文件完整且格式正确')
     expect(getOfficeErrorMessage(null, '默认失败')).toBe('默认失败')

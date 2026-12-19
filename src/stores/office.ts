@@ -86,7 +86,7 @@ export const useOfficeStore = defineStore('office', {
           name: file.name,
           size: file.size,
           type: file.type || (operation === 'docx'
-            ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            ? (file.name.toLowerCase().endsWith('.doc') ? 'application/msword' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
             : ''),
           status: 'pending',
           progress: 0,

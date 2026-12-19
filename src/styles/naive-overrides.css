@@ -1,0 +1,32 @@
+/* 去除组件库控件的描边，统一由底色、高光与阴影表达层级。 */
+
+.n-button .n-button__border,
+.n-button .n-button__state-border,
+.n-alert .n-alert__border {
+  display: none !important;
+}
+
+.n-button:not(.n-button--disabled):hover {
+  box-shadow: var(--shadow-xs);
+}
+
+.n-alert {
+  border: none !important;
+}
+
+.n-message {
+  border: 0 !important;
+  background: var(--glass-sheen), var(--glass-bg-strong) !important;
+  box-shadow: var(--shadow-soft) !important;
+}
+
+/* 目标格式下拉固定在 8 项，取消 Naive 默认 7.6 行的内部滚动高度，保证最后一项完整可见。 */
+.n-base-select-menu .n-scrollbar,
+.n-base-select-menu .n-virtual-list {
+  max-height: none !important;
+  height: auto !important;
+}
+
+.n-base-select-menu .n-virtual-list {
+  overflow: visible !important;
+}

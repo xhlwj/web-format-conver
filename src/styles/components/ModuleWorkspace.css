@@ -1,0 +1,58 @@
+.module-workspace .workspace-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
+}
+
+.module-workspace :deep(.upload-zone) {
+  min-width: 0;
+}
+
+.memory-note {
+  margin: 16px 4px 0;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 18px;
+}
+
+.memory-note span {
+  margin-left: 8px;
+  color: var(--brand);
+}
+
+@media (max-width: 800px) {
+  .module-workspace .workspace-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  /* 单列布局下按最宽内容固定上传区高度，切换功能时下方设置面板不跳动（图片模块保持内容自适应） */
+  .module-workspace--pdf :deep(.upload-zone),
+  .module-workspace--office :deep(.upload-zone),
+  .module-workspace--audio :deep(.upload-zone) {
+    height: var(--module-upload-height);
+    min-height: var(--module-upload-height);
+  }
+
+  .module-workspace--pdf :deep(.upload-zone) {
+    --module-upload-height: 364px;
+  }
+
+  .module-workspace--office :deep(.upload-zone),
+  .module-workspace--audio :deep(.upload-zone) {
+    --module-upload-height: 332px;
+  }
+}
+
+@media (max-width: 420px) {
+  .module-workspace--pdf :deep(.upload-zone) {
+    --module-upload-height: 348px;
+  }
+}
+
+@media (max-width: 333px) {
+  .module-workspace--pdf :deep(.upload-zone) {
+    --module-upload-height: 384px;
+  }
+}

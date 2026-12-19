@@ -2,7 +2,8 @@ import type { AddFilesResult, TaskDisplayExtras } from './converter'
 
 export type OfficeOperation = 'table' | 'docx'
 export type OfficeTableFormat = 'xlsx' | 'csv' | 'json'
-export type OfficeDocxFormat = 'html' | 'txt'
+export type OfficeDocxFormat = 'html' | 'txt' | 'markdown'
+export type OfficeWordSourceFormat = 'docx' | 'doc'
 export type OfficeTableSourceFormat = 'xlsx' | 'xls' | 'csv' | 'json'
 
 export interface OfficeTaskOptions {
@@ -59,9 +60,16 @@ export type OfficeTableWorkerResponse =
 export interface DocxWorkerRequest {
   data: ArrayBuffer
   target: OfficeDocxFormat
+  sourceName: string
+  sourceFormat: OfficeWordSourceFormat
 }
 
 export type DocxWorkerResponse =
   | { type: 'progress'; progress: number }
-  | { type: 'result'; content: string; warnings: number }
+  | {
+      type: 'result'
+      content: string
+      warnings: number
+      sourceFormat: OfficeWordSourceFormat
+    }
   | { type: 'error'; message: string }

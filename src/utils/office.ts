@@ -5,6 +5,7 @@ import type {
   OfficeOperation,
   OfficeTableFormat,
   OfficeTableSourceFormat,
+  OfficeWordSourceFormat,
 } from '../types/office'
 
 export const OFFICE_LARGE_FILE_THRESHOLD = 60 * 1024 * 1024
@@ -13,7 +14,7 @@ export const TABLE_ACCEPT =
   '.xlsx,.xls,.csv,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,application/json,text/json'
 
 export const DOCX_ACCEPT =
-  '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  '.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword'
 
 export const TABLE_FORMAT_LABELS: Record<OfficeTableSourceFormat, string> = {
   xlsx: 'XLSX',
@@ -24,7 +25,7 @@ export const TABLE_FORMAT_LABELS: Record<OfficeTableSourceFormat, string> = {
 
 export const OFFICE_OPERATION_LABELS: Record<OfficeOperation, string> = {
   table: '表格互转',
-  docx: 'DOCX 转文本',
+  docx: 'Word 转文本',
 }
 
 export const OFFICE_TABLE_TARGET_META: Record<
@@ -42,10 +43,26 @@ export const OFFICE_TABLE_TARGET_META: Record<
 
 export const OFFICE_DOCX_TARGET_META: Record<
   OfficeDocxFormat,
-  { label: string; mime: string; icon: string }
+  { label: string; mime: string; icon: string; extension: string }
 > = {
-  html: { label: 'HTML', mime: 'text/html;charset=utf-8', icon: 'lucide:file-text' },
-  txt: { label: 'TXT', mime: 'text/plain;charset=utf-8', icon: 'lucide:file-text' },
+  html: {
+    label: 'HTML',
+    mime: 'text/html;charset=utf-8',
+    icon: 'lucide:file-text',
+    extension: 'html',
+  },
+  txt: {
+    label: 'TXT',
+    mime: 'text/plain;charset=utf-8',
+    icon: 'lucide:file-text',
+    extension: 'txt',
+  },
+  markdown: {
+    label: 'Markdown',
+    mime: 'text/markdown;charset=utf-8',
+    icon: 'lucide:file-text',
+    extension: 'md',
+  },
 }
 
 const EXTENSION_FORMAT: Record<string, OfficeTableSourceFormat> = {
@@ -65,6 +82,7 @@ const MIME_FORMAT: Record<string, OfficeTableSourceFormat> = {
 }
 
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+const DOC_MIME = 'application/msword'
 
 /** 复用通用的文件名去扩展名函数，保持导出文件命名规则一致。 */
 export function getOfficeOutputName(fileName: string, extension: string): string {
@@ -88,13 +106,21 @@ export function isLegacyDocFile(file: Pick<File, 'name'>): boolean {
   return getFileExtension(file.name) === 'doc'
 }
 
-export function isSupportedDocxFile(file: Pick<File, 'name' | 'type'>): boolean {
+/** 识别 Word 文档版本：旧版二进制 DOC 或 OOXML DOCX。 */
+export function getWordSourceFormat(
+  file: Pick<File, 'name' | 'type'>,
+): OfficeWordSourceFormat | undefined {
   const extension = getFileExtension(file.name)
-  if (extension === 'docx') return true
-  // 旧版 .doc 即使 MIME 与 DOCX 相近也不能按 DOCX 解析。
-  if (extension === 'doc') return false
+  if (extension === 'docx') return 'docx'
+  if (extension === 'doc') return 'doc'
   const mime = (file.type || '').toLowerCase().split(';')[0].trim()
-  return mime === DOCX_MIME
+  if (mime === DOCX_MIME) return 'docx'
+  if (mime === DOC_MIME) return 'doc'
+  return undefined
+}
+
+export function isSupportedDocxFile(file: Pick<File, 'name' | 'type'>): boolean {
+  return Boolean(getWordSourceFormat(file))
 }
 
 export function isSupportedOfficeFile(
@@ -120,7 +146,7 @@ export function getOfficeErrorMessage(
     return '文件已加密，暂不支持转换，请解除密码后再试'
   }
   if (context === 'docx') {
-    return '无法解析该 DOCX 文件，请确认文件完整、未加密，且不是旧版 .doc 修改后缀'
+    return '无法解析该 Word 文档，请确认文件完整、未加密，且格式为 DOCX 或 Word 97-2003 DOC'
   }
   if (context === 'table') {
     return '无法解析该表格文件，请确认文件完整且格式正确'

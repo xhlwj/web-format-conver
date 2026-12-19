@@ -1,17 +1,31 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import { useMessage } from 'naive-ui'
 import { storeToRefs } from 'pinia'
 import ConversionPanel from './ConversionPanel.vue'
-import TaskList from './TaskList.vue'
-import UploadZone from './UploadZone.vue'
+import ModuleWorkspace from './ModuleWorkspace.vue'
 import { useConverterStore } from '../stores/converter'
-import { downloadTask, downloadTasksAsZip, type DownloadableTask } from '../utils/download'
+import type { UploadZoneConfig, WorkspaceQueueActions } from '../types/workspace'
+import { IMAGE_ACCEPT, IMAGE_FORMATS, INPUT_FORMAT_ORDER } from '../utils/file'
 
 const store = useConverterStore()
-const { successfulTasks, isProcessing } = storeToRefs(store)
+const { isProcessing } = storeToRefs(store)
 const message = useMessage()
-const isZipping = ref(false)
+
+const upload: UploadZoneConfig = {
+  accept: IMAGE_ACCEPT,
+  icon: 'lucide:image-up',
+  title: '拖拽图片到这里',
+  activeTitle: '松开添加图片',
+  hint: '支持一次添加多张图片',
+  formats: INPUT_FORMAT_ORDER.map((format) => IMAGE_FORMATS[format].label),
+  ariaLabel: '选择或拖拽图片',
+}
+
+const actions: WorkspaceQueueActions = {
+  clearTasks: store.clearTasks,
+  retryTask: store.retryTask,
+  removeTask: store.removeTask,
+}
 
 function handleFiles(files: File[]): void {
   if (files.length === 0) return
@@ -25,53 +39,18 @@ function handleFiles(files: File[]): void {
     message.warning('检测到大文件，转换时可能占用较高内存')
   }
 }
-
-function handleDownload(task: DownloadableTask): void {
-  downloadTask(task)
-}
-
-async function handleDownloadAll(): Promise<void> {
-  if (successfulTasks.value.length === 0 || isZipping.value) return
-  isZipping.value = true
-  try {
-    await downloadTasksAsZip(successfulTasks.value)
-    message.success(`已打包 ${successfulTasks.value.length} 个文件`)
-  } catch (error) {
-    message.error(error instanceof Error ? error.message : 'ZIP 打包失败，请重试')
-  } finally {
-    isZipping.value = false
-  }
-}
 </script>
 
 <template>
-  <div class="image-workspace">
-    <div class="workspace-grid">
-      <UploadZone @files="handleFiles" />
-      <ConversionPanel @start="store.processQueue" />
-    </div>
-    <TaskList
-      :tasks="store.tasks"
-      :is-processing="isProcessing"
-      :is-zipping="isZipping"
-      @download="handleDownload"
-      @download-all="handleDownloadAll"
-      @clear="store.clearTasks"
-      @retry="store.retryTask"
-      @remove="store.removeTask"
-    />
-    <p class="memory-note">
-      提示：超大图片会占用与像素数量成正比的内存。若浏览器卡顿，请减少批量数量或关闭其他标签页。
-      <span v-if="isProcessing">处理期间请勿刷新页面。</span>
-    </p>
-  </div>
+  <ModuleWorkspace
+    variant="image"
+    :upload="upload"
+    :tasks="store.tasks"
+    :is-processing="isProcessing"
+    zip-prefix="converted-images"
+    :actions="actions"
+    @files="handleFiles"
+  >
+    <ConversionPanel @start="store.processQueue" />
+  </ModuleWorkspace>
 </template>
-
-<style scoped>
-.workspace-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: stretch; }
-.memory-note { margin: 16px 4px 0; color: var(--text-muted); font-size: 10px; line-height: 18px; }
-.memory-note span { margin-left: 8px; color: var(--brand); }
-@media (max-width: 800px) {
-  .workspace-grid { grid-template-columns: 1fr; gap: 20px; }
-}
-</style>

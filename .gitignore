@@ -6,3 +6,5 @@ coverage/
 .DS_Store
 Thumbs.db
 *.log
+# ffmpeg.wasm 运行时由 scripts/prepare-ffmpeg-assets.mjs 从 node_modules 生成
+public/ffmpeg/

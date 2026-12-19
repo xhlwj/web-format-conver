@@ -12,7 +12,7 @@ import {
   getOfficeOutputName,
   getSameFormatMessage,
   getTableSourceFormat,
-  isLegacyDocFile,
+  getWordSourceFormat,
   isSupportedDocxFile,
 } from '../utils/office'
 import { getFileBaseName } from '../utils/pdf'
@@ -98,10 +98,9 @@ export async function convertDocx(
   options: OfficeTaskOptions,
   onProgress: (progress: number) => void,
 ): Promise<OfficeConversionResult> {
-  if (isLegacyDocFile(file)) {
-    throw new Error('不支持旧版 .doc 文件，请先在 Word / WPS 中另存为 .docx 后再转换')
-  }
-  if (!isSupportedDocxFile(file)) throw new Error('仅支持 .docx 格式的 Word 文档')
+  if (!isSupportedDocxFile(file)) throw new Error('仅支持 DOCX 或旧版 DOC 格式的 Word 文档')
+  const sourceFormat = getWordSourceFormat(file)
+  if (!sourceFormat) throw new Error('仅支持 DOCX 或旧版 DOC 格式的 Word 文档')
 
   onProgress(4)
   const data = await file.arrayBuffer()
@@ -111,28 +110,45 @@ export async function convertDocx(
   const worker = new Worker(new URL('../workers/docx.worker.ts', import.meta.url), {
     type: 'module',
   })
-  const request: DocxWorkerRequest = { data, target }
+  const request: DocxWorkerRequest = {
+    data,
+    target,
+    sourceName: file.name,
+    sourceFormat,
+  }
   const result = await runOfficeWorker<Extract<DocxWorkerResponse, { type: 'result' }>>(
     worker,
     request,
     (progress) => onProgress(6 + Math.round(progress * 0.94)),
     [data],
-    'DOCX 解析',
+    'Word 文档解析',
   )
 
   const meta = OFFICE_DOCX_TARGET_META[target]
   const content = target === 'html'
     ? buildDocxHtmlDocument(getFileBaseName(file.name), result.content)
     : result.content
-  const note = result.warnings > 0
-    ? '已简化部分版式'
-    : target === 'html'
-      ? 'HTML 文档'
-      : 'TXT 文本'
+
+  let note: string
+  if (result.sourceFormat === 'doc') {
+    note = target === 'markdown'
+      ? '旧版 DOC · Markdown'
+      : target === 'html'
+        ? '旧版 DOC · 已提取正文'
+        : '旧版 DOC · 纯文本'
+  } else {
+    note = result.warnings > 0
+      ? '已简化部分版式'
+      : target === 'html'
+        ? 'HTML 文档'
+        : target === 'markdown'
+          ? 'Markdown 文档'
+          : 'TXT 文本'
+  }
 
   return {
     blob: new Blob([content], { type: meta.mime }),
-    outputName: getOfficeOutputName(file.name, target),
+    outputName: getOfficeOutputName(file.name, meta.extension),
     note,
     icon: meta.icon,
   }

@@ -1,0 +1,46 @@
+/* 基础重置与页面级默认样式。 */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--page-bg);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--page-bg);
+  color: var(--text-main);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  color: #fff;
+  background: rgba(15, 138, 108, 0.78);
+}
+
+#app {
+  min-height: 100vh;
+}
+
+@media (max-width: 600px) {
+  :root {
+    --page-gutter: 16px;
+  }
+}

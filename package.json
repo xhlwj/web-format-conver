@@ -5,13 +5,18 @@
   "type": "module",
   "description": "隐私优先的纯前端本地文件格式转换工具",
   "scripts": {
+    "prepare:ffmpeg": "node scripts/prepare-ffmpeg-assets.mjs",
+    "predev": "node scripts/prepare-ffmpeg-assets.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/prepare-ffmpeg-assets.mjs",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@ffmpeg/core": "^0.12.10",
+    "@ffmpeg/ffmpeg": "^0.12.15",
     "@iconify/vue": "^4.3.0",
     "@jsquash/avif": "^2.1.1",
     "file-saver": "^2.0.5",

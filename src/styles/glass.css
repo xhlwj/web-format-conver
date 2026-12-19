@@ -1,0 +1,42 @@
+/* 玻璃材质基础层：底色、高光阴影与 SVG 位移折射。 */
+
+.glass-surface {
+  position: relative;
+  background: var(--glass-sheen), var(--glass-bg);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  backdrop-filter: blur(16px) saturate(165%);
+  box-shadow: var(--shadow-soft);
+}
+
+.glass-refract {
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  backdrop-filter: blur(16px) saturate(165%);
+}
+
+.surface-card {
+  border: 0;
+  box-shadow: var(--shadow-card);
+}
+
+.muted-text {
+  color: var(--text-muted);
+}
+
+/* 支持 SVG 位移滤镜的浏览器：用采样位移模拟真实玻璃折射。 */
+@supports (backdrop-filter: url(#glass-refraction)) {
+  .glass-refract {
+    backdrop-filter: url(#glass-refraction);
+  }
+
+  .glass-refract--soft {
+    backdrop-filter: url(#glass-refraction-soft);
+  }
+
+  .glass-refract--strong {
+    backdrop-filter: url(#glass-refraction-strong);
+  }
+
+  .glass-droplet {
+    backdrop-filter: url(#glass-droplet);
+  }
+}
