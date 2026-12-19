@@ -313,11 +313,40 @@ export const usePdfStore = defineStore('pdf', {
       await this.processQueue()
     },
 
-    removeTask(id: string): void {
+    removeTask(id: string, fileIndex?: number): void {
       const list = this.tasksByOperation[this.operation]
-      const index = list.findIndex((task) => task.id === id)
-      if (index < 0 || list[index].status === 'processing') return
-      const [task] = list.splice(index, 1)
+      const task = list.find((item) => item.id === id)
+      if (!task || task.status === 'processing') return
+
+      // 批次任务按源文件逐行展示：传入 fileIndex 时只移除该文件，任务中仍有其他文件时保留任务
+      if (
+        fileIndex !== undefined
+        && Number.isInteger(fileIndex)
+        && fileIndex >= 0
+        && fileIndex < task.files.length
+        && task.files.length > 1
+      ) {
+        task.files.splice(fileIndex, 1)
+        task.size = task.files.reduce((sum, item) => sum + item.size, 0)
+        task.type = task.operation === 'merge' ? 'application/pdf' : task.files[0]?.type || 'image/*'
+        if (task.isBatch) task.name = getBatchDisplayName(task.operation, task.files)
+        // 源文件已变化，旧结果不再对应当前输入，需要重新处理
+        revokeTaskObjectUrls(task)
+        Object.assign(task, {
+          status: 'pending',
+          progress: 0,
+          error: undefined,
+          resultBlob: undefined,
+          resultSize: undefined,
+          outputName: undefined,
+          note: undefined,
+          options: undefined,
+          icon: DEFAULT_ICON[task.operation],
+        })
+        return
+      }
+
+      list.splice(list.indexOf(task), 1)
       revokeTaskObjectUrls(task)
       // 取消任务后若模块内已没有任何任务，恢复到初始功能
       if (!this.hasTasks) this.operation = 'images-to-pdf'

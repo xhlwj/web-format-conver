@@ -288,6 +288,95 @@ describe('PDF 处理中功能切换锁定', () => {
   })
 })
 
+describe('PDF 批次任务移除单个文件', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('移除批次中的单个文件时只删除该文件并更新任务信息', () => {
+    const store = usePdfStore()
+    const first = makeFile('a.png', 'image/png', 2048)
+    const second = makeFile('b.png', 'image/png', 1024)
+    store.addFiles([first, second])
+    const task = store.tasksByOperation['images-to-pdf'][0]
+
+    store.removeTask(task.id, 0)
+    expect(store.tasksByOperation['images-to-pdf']).toHaveLength(1)
+    expect(task.files.map((file) => file.name)).toEqual(['b.png'])
+    expect(task.size).toBe(1024)
+    expect(task.name).toBe('b.png')
+    expect(task.type).toBe('image/png')
+    expect(store.operation).toBe('images-to-pdf')
+    expect(store.activeInputKind).toBe('image')
+  })
+
+  it('移除批次中最后一个文件后删除整个任务并恢复初始功能', () => {
+    const store = usePdfStore()
+    store.addFiles([
+      makeFile('a.pdf', 'application/pdf', 2048),
+      makeFile('b.pdf', 'application/pdf', 1024),
+    ])
+    store.setOperation('merge')
+    const task = store.tasksByOperation.merge[0]
+    expect(task.name).toBe('a.pdf 等 2 个 PDF')
+
+    store.removeTask(task.id, 0)
+    expect(task.files.map((file) => file.name)).toEqual(['b.pdf'])
+    expect(task.name).toBe('b.pdf')
+    expect(task.size).toBe(1024)
+    expect(task.type).toBe('application/pdf')
+
+    store.removeTask(task.id, 0)
+    expect(store.tasksByOperation.merge).toHaveLength(0)
+    expect(store.operation).toBe('images-to-pdf')
+  })
+
+  it('不传 fileIndex 时仍移除整个任务，处理中的任务不可移除', () => {
+    const store = usePdfStore()
+    const first = makeFile('a.png', 'image/png', 2048)
+    const second = makeFile('b.png', 'image/png', 1024)
+    store.addFiles([first, second])
+    const task = store.tasksByOperation['images-to-pdf'][0]
+
+    store.removeTask(task.id)
+    expect(store.tasksByOperation['images-to-pdf']).toHaveLength(0)
+
+    store.addFiles([first, second])
+    const processing = store.tasksByOperation['images-to-pdf'][0]
+    processing.status = 'processing'
+    store.removeTask(processing.id, 0)
+    expect(processing.files.map((file) => file.name)).toEqual(['a.png', 'b.png'])
+    expect(store.tasksByOperation['images-to-pdf']).toHaveLength(1)
+  })
+
+  it('已完成任务移除文件后重置为待处理，旧结果失效', () => {
+    const store = usePdfStore()
+    const first = makeFile('a.png', 'image/png', 2048)
+    const second = makeFile('b.png', 'image/png', 1024)
+    store.addFiles([first, second])
+    const task = store.tasksByOperation['images-to-pdf'][0]
+    Object.assign(task, {
+      status: 'success',
+      progress: 100,
+      resultBlob: new Blob(['pdf']),
+      resultSize: 3,
+      outputName: 'a-images.pdf',
+      note: '共 2 页',
+      options: store.getOptions('images-to-pdf'),
+    })
+
+    store.removeTask(task.id, 1)
+    expect(task.files.map((file) => file.name)).toEqual(['a.png'])
+    expect(task.status).toBe('pending')
+    expect(task.progress).toBe(0)
+    expect(task.resultBlob).toBeUndefined()
+    expect(task.resultSize).toBeUndefined()
+    expect(task.outputName).toBeUndefined()
+    expect(task.note).toBeUndefined()
+    expect(task.options).toBeUndefined()
+  })
+})
+
 describe('同一文件重复上传检查', () => {
   beforeEach(() => {
     setActivePinia(createPinia())

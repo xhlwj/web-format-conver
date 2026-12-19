@@ -22,7 +22,8 @@ export interface UploadZoneConfig {
 export interface WorkspaceQueueActions {
   clearTasks: () => void
   retryTask: (id: string) => void
-  removeTask: (id: string) => void
+  /** 移除任务；批次任务（按源文件逐行展示）额外传入 fileIndex 时只移除该序号的源文件 */
+  removeTask: (id: string, fileIndex?: number) => void
 }
 
 export type WorkspaceVariant = ModuleKey

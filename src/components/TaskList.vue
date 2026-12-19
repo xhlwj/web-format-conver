@@ -36,7 +36,7 @@ const emit = defineEmits<{
   downloadAll: []
   clear: []
   retry: [id: string]
-  remove: [id: string]
+  remove: [id: string, fileIndex?: number]
 }>()
 
 const successCount = computed(() => props.tasks.filter((task) => task.status === 'success' && task.resultBlob).length)
@@ -309,7 +309,7 @@ function taskNote(task: WorkspaceTask): string {
                   </n-tooltip>
                   <n-tooltip trigger="hover">
                     <template #trigger>
-                      <n-button quaternary circle size="small" :disabled="row.task.status === 'processing'" aria-label="移除任务" @click="emit('remove', row.task.id)">
+                      <n-button quaternary circle size="small" :disabled="row.task.status === 'processing'" aria-label="移除任务" @click="emit('remove', row.task.id, row.file ? row.batchIndex : undefined)">
                         <template #icon><Icon icon="lucide:x" width="17" /></template>
                       </n-button>
                     </template>
