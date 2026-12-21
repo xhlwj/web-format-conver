@@ -20,12 +20,10 @@
 - [功能总览](#功能总览)
 - [技术栈](#技术栈)
 - [快速开始](#快速开始)
-- [环境变量](#环境变量)
-- [部署](#部署)
-- [模块说明](#模块说明)
 - [项目结构](#项目结构)
-- [隐私与限制](#隐私与限制)
-- [常见问题](#常见问题)
+- [环境变量](#环境变量)
+- [模块说明](#模块说明)
+- [部署](#部署)
 
 ---
 
@@ -42,7 +40,7 @@
 
 - **任务处理**：点击或全局拖拽批量导入 · 自动跳过任务列表中已存在的重复文件并提示 · 串行队列与实时进度（百分比）· 转换前预估输出体积（转换完成后展示实际结果与体积对比）· 失败重试 · 单项移除 · 清空列表无需二次确认 · 任务列表收起 / 展开 · 批次任务（图片转 PDF / PDF 合并）内的每个文件直接按普通任务行并排展示 · 结果预览与体积对比
 - **结果导出**：单文件下载 · 多文件 ZIP 打包
-- **界面体验**：浅色 / 深色主题 · 玻璃拟态视觉 · 移动端适配 · 大文件内存提示
+- **界面体验**：浅色 / 深色主题 · 苹果液态玻璃视觉 · 移动端适配 · 大文件内存提示
 
 ---
 
@@ -70,7 +68,7 @@
 | `npm test`               | 运行单元测试（Vitest）                                 |
 | `npm run prepare:ffmpeg` | 手动同步 ffmpeg 运行时（`dev` / `build` 前会自动执行） |
 
-`dist/` 是纯静态文件，可直接部署到 GitHub Pages、Cloudflare Pages、Vercel 或任意静态托管服务。下文给出 **GitHub Pages 与 Cloudflare Pages 同时部署**的完整说明：同一份代码、同一个 `main` 分支，两个站点可以同时启用。
+`dist/` 是纯静态文件，可直接部署到 GitHub Pages、Cloudflare Pages、Vercel 或任意静态托管服务，具体步骤见文末[部署](#部署)章节。
 
 > **关于音频运行时**
 >
@@ -83,6 +81,51 @@
 
 ---
 
+## 项目结构
+
+```text
+web-format-conver/
+├── .github/workflows/deploy.yml    # GitHub Pages 自动部署工作流
+├── docs/preview.png                # README 界面预览图
+├── public/
+│   ├── favicon.svg
+│   └── ffmpeg/                     # ffmpeg 运行时同步目录（git 忽略，dev/build 前自动生成）
+├── scripts/
+│   └── prepare-ffmpeg-assets.mjs   # 同步 ffmpeg 运行时，并按需剔除核心大文件
+├── src/
+│   ├── components/
+│   │   ├── shell/                  # 环境光背景、顶部导航、Hero、应用外壳
+│   │   ├── modules/                # 图片 / PDF / 办公文档 / 音频四个模块入口
+│   │   ├── workspace/              # ModuleWorkspace、UploadZone、TaskList
+│   │   ├── settings/               # 设置面板、摘要卡片、提示与操作按钮
+│   │   └── glass/                  # 液态玻璃基础组件与 GlassSegmented
+│   ├── composables/                # useTheme、useWorkspaceUpload
+│   ├── services/                   # image / pdf / office / audio 转换服务封装
+│   ├── stores/                     # Pinia：四条独立任务队列 + taskQueue 公共执行器
+│   ├── styles/                     # 全局样式：tokens / base / glass / shell / workspace / settings-panel
+│   ├── types/                      # task / workspace 公共类型及各模块任务、选项、Worker 消息类型
+│   ├── utils/                      # 格式元信息、文件校验、错误归一化、解析与下载工具
+│   ├── workers/                    # image / pdf / officeTable / docx 四个 Web Worker
+│   ├── tests/                      # Vitest 单元测试
+│   ├── App.vue                     # 根组件（主题与 Naive UI Provider）
+│   ├── main.ts                     # 应用入口与 Naive UI 组件注册
+│   ├── style.css                   # 全局样式入口
+│   └── vite-env.d.ts               # Vite 客户端类型声明
+├── .env.example                    # 环境变量模板
+├── .env.production                 # 生产构建环境变量（npmmirror CDN）
+├── .gitignore
+├── AGENTS.md                       # 项目开发约定
+├── index.html
+├── LICENSE
+├── package-lock.json
+├── package.json
+├── README.md
+├── tsconfig.json
+└── vite.config.ts                  # Vite / Vitest 配置
+```
+
+---
+
 ## 环境变量
 
 | 变量名                  | 作用                                                                                 | 默认 / 仓库当前配置                                                          | 设置位置                          |
@@ -91,6 +134,60 @@
 | `VITE_FFMPEG_CORE_BASE` | `ffmpeg-core.js` / `ffmpeg-core.wasm` 的加载目录；设置后这两个文件不再打包进 `dist/` | `.env.production` 中指向 npmmirror CDN（与 `@ffmpeg/core@0.12.10` 版本一致） | `.env.production`（两个站点共用） |
 
 > **重要**：不要在部署平台的环境变量里把 `VITE_FFMPEG_CORE_BASE` 设为**空值**。空字符串会覆盖 `.env.production` 的配置，导致 30.7 MiB 的 `ffmpeg-core.wasm` 被重新打包进 `dist/`，不仅失去 CDN 加速，还会超过 Cloudflare Pages 单文件 25 MiB 的限制而导致部署失败。
+
+---
+
+## 模块说明
+
+### 图片
+
+- **格式转换**：独立功能，不提供质量参数，统一高质量输出并保持原始尺寸，不放大图片。
+- **图片压缩**：独立功能，保留原图格式，与格式转换分开。
+  - **无损压缩**：PNG / BMP / TIFF 无损保存像素；JPG 直接清理 EXIF 等元数据；ICO 无损重封装（超过 256×256 时缩小并提示）；WebP / AVIF / 静态 GIF 为高质量重编码并给出提示；SVG / HEIC 不支持压缩。
+  - **有损压缩**：通过质量参数控制 JPG / WebP / AVIF 等输出体积；PNG / BMP / TIFF / ICO 的质量滑块不改变输出。
+- **其他规则**：
+  - 透明图片转为 JPG / GIF / BMP 时，透明区域填充为白色；
+  - GIF 输出静态首帧（最多 256 色）；
+  - TIFF 输出未压缩 RGBA，体积较大，不提供页面内预览但可下载；
+  - ICO 最大 256×256；SVG 最大边 4096；
+  - AVIF / HEIC 编解码依赖按需加载的 WASM。
+
+### PDF
+
+- **全程本地处理**：`pdf-lib` 负责生成、合并、拆分与页面读取，`pdfjs-dist` 负责把页面渲染为图片；页面渲染与编码在 PDF Worker 中借助 OffscreenCanvas 完成，图片转 PDF 的解码与预处理在图片 Worker 中完成，不阻塞主线程。
+- **智能上传**：上传区同时接受图片与 PDF，无需预先切换功能。添加图片自动切换到「图片转 PDF」；添加 PDF 时沿用已选中的 PDF 相关功能（当前为「图片转 PDF」时切换到「PDF 转图片」）。当前功能下只要有待处理或处理中的任务，就只允许继续添加同类型文件（图片任务只能加图片、PDF 任务只能加 PDF），混合选择时以首个可识别文件的类型为准，其他类型会被忽略并提示，上传区提示也会显示当前只接收的类型；任务全部完成、清空列表或移除任务后自动恢复初始状态，可再次上传任意支持的类型并自动切换功能。**PDF 相关功能（PDF 转图片 / PDF 合并 / PDF 拆分）之间切换时直接沿用已上传的 PDF，无需重新上传**（合并按一个批次整理，转图片 / 拆分按文件逐个整理，并重置为待处理）；切换到「图片转 PDF」属于不同输入类型，需要重新上传图片，此前上传的 PDF 会在切回 PDF 功能时带回。队列正在处理时功能切换会暂时锁定，完成后再切换。**说明**：`operation` 既是当前功能视图，也是任务列表的分区键，所有切换统一走 `setOperation` 并在处理中锁定。
+- **图片转 PDF**：按顺序每图一页；支持 A4 自动横竖版 / 原始尺寸与四档页边距；透明区域填白；支持图片模块全部 10 种输入格式。
+- **PDF 转图片**：单页直接输出，多页自动打包为 ZIP；单张 Canvas 超过约 3600 万像素或最长边超过 10000 像素时自动降低倍率以保护内存。
+- **PDF 合并**：保留原始页面尺寸、旋转与矢量内容，不做额外压缩。
+- **PDF 拆分**：范围为空、格式错误、起止颠倒、越界或重叠均给出中文提示。
+- **不支持**：扫描版 PDF 的 OCR、PDF 高质量转 Word；加密 PDF 会提示先解除密码保护。
+
+### 办公文档
+
+- **智能上传**：上传区同时接受表格与 Word 文档，无需预先切换功能。添加表格文件自动切换到「表格互转」，添加 Word 文档自动切换到「Word 转文本」。当前功能下只要有待处理或处理中的任务，就只允许继续添加同类型文件，混合选择时以首个可识别文件的类型为准，其他类型会被忽略并提示，上传区提示也会显示当前只接收的类型；任务全部完成、清空列表或移除任务后自动恢复初始状态，可再次上传任意支持的类型并自动切换功能。两个功能对应不同输入类型（表格 ↔ Word 文档），互相切换时需要重新上传对应类型的文件，此前上传的文件会在切回原功能时保留。队列正在处理时功能切换会暂时锁定，完成后再切换。
+- **表格互转**：默认转换第一个工作表，有多个工作表时会在任务备注中提示；旧版 `.xls` 转 XLSX 输出到 `Sheet1`。
+  - CSV 输出带 UTF-8 BOM；输入会保留 `00123` 等带前导 0 的原始文本；
+  - JSON 支持对象数组、二维数组、单对象与原始值数组，嵌套结构序列化为字符串；表格转 JSON 自动以首行为表头，并补全空 / 重复表头。
+- **Word 转文本**：支持 `.docx` 与旧版 `.doc`。
+  - HTML：输出带基础排版样式的独立网页；TXT：纯文本正文；
+  - Markdown：DOCX 转换标题、段落、强调、链接、列表与 GFM 表格；旧版 DOC 按行转段落并转义 Markdown 语法；
+  - 旧版 `.doc` 仅提取正文文本（含域结果与表格行分隔），不还原复杂排版；不支持 Word 95 及更早版本与加密文档。
+- **异常与边界**：输入与目标格式相同、空文件、损坏内容、空文档均有中文提示；无法稳定实现 Word / PPT 互转与复杂排版还原。
+
+### 音频
+
+基于 `ffmpeg.wasm` 在独立 Worker 中转码，输出格式与编码如下：
+
+| 输出格式       | 编码                   | 码率 / 质量档位               |
+| -------------- | ---------------------- | ----------------------------- |
+| `MP3`          | `libmp3lame`           | 128 / 192 / 320 kbps 固定码率 |
+| `WAV`          | `pcm_s16le`            | 无损，无码率档位              |
+| `OGG`          | `libvorbis` VBR        | 标准 q4 / 高品质 q6 / 极高 q8 |
+| `AAC` → `.m4a` | 原生 `aac` + faststart | 128 / 192 / 320 kbps          |
+
+- **输入格式**：`MP3 / WAV / OGG / AAC / M4A / FLAC / OPUS / WMA / AIFF / AMR`（扩展名优先于 MIME 判断）。
+- **处理规则**：保留原始采样率与声道，移除源文件元数据，仅转码第一条音轨。
+- **不支持**：视频、加密音频、DRM 音频，以及裁剪 / 混音 / 变速等编辑能力；空文件、损坏文件、无音轨、内存不足均有中文提示。
 
 ---
 
@@ -203,127 +300,10 @@ Cloudflare Dashboard → **Workers & Pages → Create → Pages → Connect to G
 
 在 Pages 项目 → **Custom domains → Set up a custom domain** 中填写域名（当前主站为 `formatconver.us.ci`）。域名托管在 Cloudflare DNS 时会自动添加记录，HTTPS 证书自动签发，`VITE_BASE_PATH` 保持根路径即可，无需改动构建配置。
 
----
+### 部署排查
 
-## 模块说明
-
-### 图片
-
-- **格式转换**：独立功能，不提供质量参数，统一高质量输出并保持原始尺寸，不放大图片。
-- **图片压缩**：独立功能，保留原图格式，与格式转换分开。
-  - **无损压缩**：PNG / BMP / TIFF 无损保存像素；JPG 直接清理 EXIF 等元数据；ICO 无损重封装（超过 256×256 时缩小并提示）；WebP / AVIF / 静态 GIF 为高质量重编码并给出提示；SVG / HEIC 不支持压缩。
-  - **有损压缩**：通过质量参数控制 JPG / WebP / AVIF 等输出体积；PNG / BMP / TIFF / ICO 的质量滑块不改变输出。
-- **其他规则**：
-  - 透明图片转为 JPG / GIF / BMP 时，透明区域填充为白色；
-  - GIF 输出静态首帧（最多 256 色）；
-  - TIFF 输出未压缩 RGBA，体积较大，不提供页面内预览但可下载；
-  - ICO 最大 256×256；SVG 最大边 4096；
-  - AVIF / HEIC 编解码依赖按需加载的 WASM。
-
-### PDF
-
-- **全程本地处理**：`pdf-lib` 负责生成、合并、拆分与页面读取，`pdfjs-dist` 负责把页面渲染为图片；页面渲染与编码在 PDF Worker 中借助 OffscreenCanvas 完成，图片转 PDF 的解码与预处理在图片 Worker 中完成，不阻塞主线程。
-- **智能上传**：上传区同时接受图片与 PDF，无需预先切换功能。添加图片自动切换到「图片转 PDF」；添加 PDF 时沿用已选中的 PDF 相关功能（当前为「图片转 PDF」时切换到「PDF 转图片」）。当前功能下只要有待处理或处理中的任务，就只允许继续添加同类型文件（图片任务只能加图片、PDF 任务只能加 PDF），混合选择时以首个可识别文件的类型为准，其他类型会被忽略并提示，上传区提示也会显示当前只接收的类型；任务全部完成、清空列表或移除任务后自动恢复初始状态，可再次上传任意支持的类型并自动切换功能。**PDF 相关功能（PDF 转图片 / PDF 合并 / PDF 拆分）之间切换时直接沿用已上传的 PDF，无需重新上传**（合并按一个批次整理，转图片 / 拆分按文件逐个整理，并重置为待处理）；切换到「图片转 PDF」属于不同输入类型，需要重新上传图片，此前上传的 PDF 会在切回 PDF 功能时带回。队列正在处理时功能切换会暂时锁定，完成后再切换。**说明**：`operation` 既是当前功能视图，也是任务列表的分区键，所有切换统一走 `setOperation` 并在处理中锁定。
-- **图片转 PDF**：按顺序每图一页；支持 A4 自动横竖版 / 原始尺寸与四档页边距；透明区域填白；支持图片模块全部 10 种输入格式。
-- **PDF 转图片**：单页直接输出，多页自动打包为 ZIP；单张 Canvas 超过约 3600 万像素或最长边超过 10000 像素时自动降低倍率以保护内存。
-- **PDF 合并**：保留原始页面尺寸、旋转与矢量内容，不做额外压缩。
-- **PDF 拆分**：范围为空、格式错误、起止颠倒、越界或重叠均给出中文提示。
-- **不支持**：扫描版 PDF 的 OCR、PDF 高质量转 Word；加密 PDF 会提示先解除密码保护。
-
-### 办公文档
-
-- **智能上传**：上传区同时接受表格与 Word 文档，无需预先切换功能。添加表格文件自动切换到「表格互转」，添加 Word 文档自动切换到「Word 转文本」。当前功能下只要有待处理或处理中的任务，就只允许继续添加同类型文件，混合选择时以首个可识别文件的类型为准，其他类型会被忽略并提示，上传区提示也会显示当前只接收的类型；任务全部完成、清空列表或移除任务后自动恢复初始状态，可再次上传任意支持的类型并自动切换功能。两个功能对应不同输入类型（表格 ↔ Word 文档），互相切换时需要重新上传对应类型的文件，此前上传的文件会在切回原功能时保留。队列正在处理时功能切换会暂时锁定，完成后再切换。
-- **表格互转**：默认转换第一个工作表，有多个工作表时会在任务备注中提示；旧版 `.xls` 转 XLSX 输出到 `Sheet1`。
-  - CSV 输出带 UTF-8 BOM；输入会保留 `00123` 等带前导 0 的原始文本；
-  - JSON 支持对象数组、二维数组、单对象与原始值数组，嵌套结构序列化为字符串；表格转 JSON 自动以首行为表头，并补全空 / 重复表头。
-- **Word 转文本**：支持 `.docx` 与旧版 `.doc`。
-  - HTML：输出带基础排版样式的独立网页；TXT：纯文本正文；
-  - Markdown：DOCX 转换标题、段落、强调、链接、列表与 GFM 表格；旧版 DOC 按行转段落并转义 Markdown 语法；
-  - 旧版 `.doc` 仅提取正文文本（含域结果与表格行分隔），不还原复杂排版；不支持 Word 95 及更早版本与加密文档。
-- **异常与边界**：输入与目标格式相同、空文件、损坏内容、空文档均有中文提示；无法稳定实现 Word / PPT 互转与复杂排版还原。
-
-### 音频
-
-基于 `ffmpeg.wasm` 在独立 Worker 中转码，输出格式与编码如下：
-
-| 输出格式       | 编码                   | 码率 / 质量档位               |
-| -------------- | ---------------------- | ----------------------------- |
-| `MP3`          | `libmp3lame`           | 128 / 192 / 320 kbps 固定码率 |
-| `WAV`          | `pcm_s16le`            | 无损，无码率档位              |
-| `OGG`          | `libvorbis` VBR        | 标准 q4 / 高品质 q6 / 极高 q8 |
-| `AAC` → `.m4a` | 原生 `aac` + faststart | 128 / 192 / 320 kbps          |
-
-- **输入格式**：`MP3 / WAV / OGG / AAC / M4A / FLAC / OPUS / WMA / AIFF / AMR`（扩展名优先于 MIME 判断）。
-- **处理规则**：保留原始采样率与声道，移除源文件元数据，仅转码第一条音轨。
-- **不支持**：视频、加密音频、DRM 音频，以及裁剪 / 混音 / 变速等编辑能力；空文件、损坏文件、无音轨、内存不足均有中文提示。
-
----
-
-## 项目结构
-
-```text
-web-format-conver/
-├── .github/workflows/deploy.yml    # GitHub Pages 自动部署工作流
-├── docs/preview.png                # README 界面预览图
-├── public/
-│   └── ffmpeg/                     # ffmpeg 运行时同步目录（git 忽略，dev/build 前自动生成）
-├── scripts/
-│   └── prepare-ffmpeg-assets.mjs   # 同步 ffmpeg 运行时，并按需剔除核心大文件
-├── src/
-│   ├── assets/                     # 构建期静态资源
-│   ├── components/                 # 页面外壳、四个模块工作区 / 设置面板、UploadZone / GlassSegmented / TaskList 等公共组件
-│   ├── composables/                # useTheme、useWorkspaceUpload（统一上传入队与提示）等组合式逻辑
-│   ├── services/                   # Worker 调用封装与 ffmpeg.wasm 音频转码服务
-│   ├── stores/                     # Pinia：四条独立任务队列 + taskQueue 公共执行 / URL 回收工具
-│   ├── styles/                     # 样式与业务解耦：tokens / glass / transitions 及各组件独立 CSS
-│   ├── types/                      # task.ts 共享基础类型；各模块任务、选项与 Worker 消息类型
-│   ├── utils/                      # 格式元信息、文件校验、错误归一化、ZIP 打包、PDF / 表格 / DOC 解析、HTML 转 Markdown
-│   ├── workers/                    # image / pdf / officeTable / docx 四个 Web Worker（含 PDF 渲染与图片预处理）
-│   ├── tests/                      # Vitest 单元测试
-│   ├── App.vue
-│   ├── main.ts
-│   └── style.css                   # 全局样式入口
-├── .env.example                    # 环境变量模板
-├── .env.production                 # 生产构建环境变量（npmmirror CDN）
-├── index.html
-├── vite.config.ts                  # Vite 配置（双站点构建前缀、Worker、测试）
-└── package.json
-```
-
----
-
-## 隐私与限制
-
-- **无后端、无上传**：所有处理都在当前页面内存中完成，刷新或关闭页面后任务与结果会清空，请及时下载。
-- **大文件提示**：大文件占用内存较高，浏览器卡顿时请减少批量数量；处理期间请勿刷新页面。
-- **外部请求说明**（均不会上传任何用户文件）：
-  - 首次音频转码会按需下载公开的 `ffmpeg-core.js` / `ffmpeg-core.wasm` 转码引擎（约 31 MB）。默认从 `.env.production` 配置的 `VITE_FFMPEG_CORE_BASE`（当前为 npmmirror CDN 镜像）加载，未配置时从当前站点同源加载；
-  - 界面图标由 `@iconify/vue` 按需从 Iconify 图标接口获取，仅请求公开的图标数据，不包含任何文件信息。
-- **体积预估说明**：任务列表中的“预估约”基于格式与参数的常见经验值估算，仅作量级参考，实际大小以转换完成后的结果为准；PDF 转图片、PDF 拆分、SVG 输入等无法从文件体积可靠推断输出尺寸的场景不显示预估。
-- 各模块的格式限制与降级策略详见上方 [模块说明](#模块说明)。
-
----
-
-## 常见问题
-
-### 部署相关
-
-- **`Get Pages site failed` / `HttpError: Not Found`**  
-  GitHub Pages 未开启，或 Source 不是 `GitHub Actions`。按上文第 1 步开启后，在 Actions 页点击 **Re-run all jobs**。给 `configure-pages` 传 `enablement: true` 无法解决：自动生成的 `GITHUB_TOKEN` 没有仓库管理权限，不能代你创建 Pages 站点。
-
-- **`Node.js 20 is deprecated` 警告**  
-  工作流已升级到支持 Node 24 的版本：`actions/checkout@v7`、`actions/setup-node@v6`（Node 24）、`actions/configure-pages@v6`、`actions/upload-pages-artifact@v5`、`actions/deploy-pages@v5`。
-
-- **页面白屏、资源 404**  
-  构建前缀与实际访问地址不匹配。访问 `https://<用户名>.github.io/web-format-conver/` 时必须设置 `VITE_BASE_PATH=/web-format-conver/`；访问自定义域名根路径或 Cloudflare Pages 的 `*.pages.dev` 地址时应为 `/`（不设置或设为 `/`）。
-
-- **本地 `npm run preview` 打不开页面 / 资源 404**  
-  访问地址需要带上当前 `VITE_BASE_PATH` 前缀：默认是 <http://localhost:4173/>；设置为 `/web-format-conver/` 时是 <http://localhost:4173/web-format-conver/>。
-
-### 使用相关
-
-- **音频转换一直卡在“正在转码音频…”（进度 4% 左右）**  
-  通常是引擎 `ffmpeg-core.wasm`（30.7 MB）加载过慢：如果它来自同源静态托管，大陆网络下载会非常慢。请确认 `.env.production` 中已配置 `VITE_FFMPEG_CORE_BASE`（仓库默认已指向 npmmirror CDN），且部署平台没有用空值覆盖它，然后重新推送触发构建后再试。
-
-- **为什么部分操作需要等待引擎下载？**  
-  图片的 AVIF / HEIC 编解码与音频转码依赖按需加载的 WASM 运行时，首次使用时会下载对应引擎，之后再次使用会直接复用。加载期间请保持页面打开。
+- **`Get Pages site failed` / `HttpError: Not Found`**：GitHub Pages 未开启，或 Source 不是 `GitHub Actions`。按上文开启后，在 Actions 页点击 **Re-run all jobs**；给 `configure-pages` 传 `enablement: true` 无法解决，自动生成的 `GITHUB_TOKEN` 没有仓库管理权限。
+- **`Node.js 20 is deprecated` 警告**：工作流已升级到支持 Node 24 的版本（`actions/checkout@v7`、`actions/setup-node@v6`、`actions/configure-pages@v6`、`actions/upload-pages-artifact@v5`、`actions/deploy-pages@v5`）。
+- **页面白屏、资源 404**：构建前缀与访问地址不匹配。访问 `https://<用户名>.github.io/web-format-conver/` 时需设置 `VITE_BASE_PATH=/web-format-conver/`；自定义域名根路径或 Cloudflare Pages 的 `*.pages.dev` 地址应保持 `/`。
+- **本地 `npm run preview` 打不开页面 / 资源 404**：访问地址需带上当前 `VITE_BASE_PATH` 前缀；默认 <http://localhost:4173/>，设置为 `/web-format-conver/` 时为 <http://localhost:4173/web-format-conver/>。
+- **音频转换卡在“正在转码音频…”（进度 4% 左右）**：通常是 `ffmpeg-core.wasm`（30.7 MB）加载过慢。确认 `.env.production` 的 `VITE_FFMPEG_CORE_BASE` 指向 npmmirror CDN，且部署平台没有用空值覆盖它，然后重新推送触发构建。

@@ -1,8 +1,8 @@
-/* 全局样式入口：按职责拆分为多个文件，组件自身样式通过 <style scoped src="..."> 引入。 */
+/* 全局样式入口：按设计层与功能域聚合的全局 CSS，组件不再各自携带 <style>。 */
 
 @import './styles/tokens.css';
 @import './styles/base.css';
 @import './styles/glass.css';
-@import './styles/naive-overrides.css';
-@import './styles/transitions.css';
+@import './styles/shell.css';
+@import './styles/workspace.css';
 @import './styles/settings-panel.css';

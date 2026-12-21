@@ -33,6 +33,11 @@
   --shadow-soft: 0 16px 34px -18px rgba(9, 68, 53, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.88), inset 0 0 20px rgba(255, 255, 255, 0.16);
   --shadow-xs: 0 8px 18px -10px rgba(9, 68, 53, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.78), inset 0 0 14px rgba(255, 255, 255, 0.12);
   --shadow-nav: 0 16px 34px -22px rgba(9, 68, 53, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  /* 仅外投影：供液态玻璃材质使用，内阴影由玻璃层自身的 ::before 负责 */
+  --shadow-card-outer: 0 36px 72px -34px rgba(9, 68, 53, 0.4), 0 10px 26px -12px rgba(9, 68, 53, 0.16);
+  --shadow-soft-outer: 0 16px 34px -18px rgba(9, 68, 53, 0.3);
+  --shadow-xs-outer: 0 8px 18px -10px rgba(9, 68, 53, 0.24);
+  --shadow-nav-outer: 0 16px 34px -22px rgba(9, 68, 53, 0.34);
   --shadow-focus: 0 0 0 3px rgba(15, 138, 108, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
@@ -59,5 +64,9 @@ html.dark {
   --shadow-soft: 0 16px 34px -16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 20px rgba(255, 255, 255, 0.03);
   --shadow-xs: 0 8px 20px -10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 14px rgba(255, 255, 255, 0.025);
   --shadow-nav: 0 18px 36px -22px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --shadow-card-outer: 0 36px 74px -30px rgba(0, 0, 0, 0.72), 0 10px 28px -10px rgba(0, 0, 0, 0.35);
+  --shadow-soft-outer: 0 16px 34px -16px rgba(0, 0, 0, 0.55);
+  --shadow-xs-outer: 0 8px 20px -10px rgba(0, 0, 0, 0.45);
+  --shadow-nav-outer: 0 18px 36px -22px rgba(0, 0, 0, 0.75);
   --shadow-focus: 0 0 0 3px rgba(59, 200, 161, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }

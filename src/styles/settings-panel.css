@@ -1,4 +1,4 @@
-/* 设置面板公共设计系统：面板外壳、标题、字段、下拉框、提示、开始按钮与摘要卡片。 */
+/* 设置面板样式：公共设计系统（外壳、字段、下拉框、队列说明）+ 各模块专属样式 + 摘要卡片、提示与开始按钮。 */
 
 /* ---------- 面板外壳 ---------- */
 
@@ -245,4 +245,388 @@
   text-align: center;
   font-size: 10px;
   line-height: 18px;
+}
+
+/* ---------- 图片设置面板 ---------- */
+
+.operation-switch {
+  margin-bottom: 22px;
+}
+
+.compression-segment {
+  margin-top: 2px;
+}
+
+/* 质量滑块：固定高度槽位内做液态显现，不参与高度计算，避免切换无损/有损时整页跳动。 */
+.quality-slot {
+  height: 94px;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.quality-slot.is-visible {
+  pointer-events: auto;
+}
+
+.quality-slot-inner {
+  height: 100%;
+  opacity: 0;
+  transform: translateY(-10px) scale(0.98);
+  filter: blur(6px);
+  transition:
+    opacity 0.34s ease,
+    transform 0.62s cubic-bezier(0.22, 1.12, 0.36, 1),
+    filter 0.42s ease;
+  will-change: transform, opacity;
+}
+
+.quality-slot.is-visible .quality-slot-inner {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0);
+}
+
+.quality-setting {
+  padding-top: 2px;
+  margin-bottom: 0;
+}
+
+.quality-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 20px;
+  margin-bottom: 8px;
+}
+
+.quality-label .field-label {
+  margin: 0;
+}
+
+.quality-label > span:last-child {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 20px;
+}
+
+.quality-label strong {
+  color: var(--brand);
+  font-size: 15px;
+}
+
+.quality-setting .n-slider {
+  display: block;
+  margin: 12px 0 10px;
+}
+
+.quality-extremes {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 16px;
+}
+
+/*
+ * 移动端 / 单列：取消桌面为左右对齐预留的固定高度与隐藏的质量滑块槽位，
+ * 避免“格式转换”下出现大段空白；切换到有损压缩时滑块再按真实高度展开。
+ */
+@media (max-width: 800px) {
+  .operation-switch {
+    margin-bottom: 12px;
+  }
+
+  .quality-slot {
+    display: none;
+    height: auto;
+  }
+
+  .quality-slot.is-visible {
+    display: block;
+    margin-top: 12px;
+  }
+
+  .quality-slot-inner {
+    height: auto;
+  }
+
+  .quality-setting {
+    padding-top: 0;
+  }
+
+  .quality-label {
+    margin-bottom: 4px;
+  }
+
+  .quality-setting .n-slider {
+    margin: 8px 0 6px;
+  }
+}
+
+/* ---------- PDF 设置面板（420px 窄屏间距复用公共 480px 断点） ---------- */
+
+.pdf-field-grid .n-input {
+  background: var(--glass-sheen), var(--glass-bg-soft) !important;
+  box-shadow: var(--shadow-xs) !important;
+  border-radius: 13px;
+  transition: box-shadow 0.3s ease;
+}
+
+.pdf-field-grid .n-input:hover {
+  box-shadow: var(--shadow-soft) !important;
+}
+
+.pdf-field-grid .n-input .n-input__border,
+.pdf-field-grid .n-input .n-input__state-border {
+  display: none;
+}
+
+.pdf-field-grid .n-input__input-el,
+.pdf-field-grid .n-input__placeholder {
+  font-size: 13px;
+}
+
+/* ---------- 音频设置面板 ---------- */
+
+@media (max-width: 420px) {
+  .audio-mode-card {
+    --summary-card-pad-x: 10px;
+  }
+}
+
+@media (max-width: 340px) {
+  .audio-mode-card .mode-tag {
+    display: none;
+  }
+}
+
+/* ---------- 设置面板摘要卡片（音频模式卡 / PDF 合并信息卡） ---------- */
+
+.settings-summary-card {
+  --summary-icon-size: 40px;
+  --summary-icon-radius: 13px;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  background: var(--glass-sheen), var(--glass-bg-soft);
+}
+
+.settings-summary-card .mode-icon {
+  flex: 0 0 auto;
+  width: var(--summary-icon-size);
+  height: var(--summary-icon-size);
+  border-radius: var(--summary-icon-radius);
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+  background: var(--glass-sheen), var(--brand-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 6px 14px -8px rgba(15, 138, 108, 0.35);
+}
+
+.settings-summary-card .mode-copy {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.settings-summary-card .mode-copy strong,
+.settings-summary-card .mode-copy small {
+  display: block;
+}
+
+.settings-summary-card .mode-copy strong {
+  color: var(--text-main);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.settings-summary-card .mode-copy small {
+  color: var(--text-muted);
+}
+
+/* 紧凑模式：音频转码摘要 */
+.settings-summary-card--compact {
+  --summary-icon-size: 32px;
+  --summary-icon-radius: 11px;
+  --summary-card-pad-x: 12px;
+  gap: 10px;
+  height: 54px;
+  padding: 7px var(--summary-card-pad-x);
+  margin-bottom: 20px;
+  border-radius: 14px;
+  box-shadow: var(--shadow-xs), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.settings-summary-card--compact .mode-copy strong,
+.settings-summary-card--compact .mode-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-summary-card--compact .mode-copy small {
+  font-size: 9px;
+  line-height: 14px;
+}
+
+.settings-summary-card .mode-tag {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  color: var(--brand);
+  font-size: 9px;
+  line-height: 1;
+  white-space: nowrap;
+  background: var(--glass-sheen), var(--brand-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* 舒适模式：PDF 合并信息卡 */
+.settings-summary-card--comfortable {
+  gap: 12px;
+  min-height: 88px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  box-shadow: var(--shadow-xs);
+}
+
+.settings-summary-card--comfortable .mode-copy small {
+  margin-top: 4px;
+  font-size: 10.5px;
+  line-height: 17px;
+}
+
+@media (max-width: 800px) {
+  .settings-summary-card--compact {
+    height: auto;
+    min-height: 50px;
+    margin-bottom: 12px;
+    padding: 7px 12px;
+  }
+
+  .settings-summary-card--comfortable {
+    min-height: 0;
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .settings-summary-card--comfortable .mode-copy small {
+    margin-top: 2px;
+    font-size: 10px;
+    line-height: 16px;
+  }
+}
+
+/* ---------- 设置面板功能说明提示 ---------- */
+
+.mode-notice-wrap {
+  margin: auto 0 16px;
+  height: 70px;
+  display: flex;
+  align-items: flex-end;
+}
+
+.mode-notice-wrap--tall {
+  height: 100px;
+}
+
+.mode-notice {
+  width: 100%;
+  position: static;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  text-align: left;
+  white-space: normal;
+  word-break: break-word;
+  background: var(--glass-sheen), var(--glass-bg-soft) !important;
+  box-shadow: var(--shadow-xs) !important;
+  --n-padding: 11px 13px !important;
+}
+
+.mode-notice,
+.mode-notice .n-alert-body,
+.mode-notice .n-alert-body__content {
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.mode-notice .n-alert-body {
+  min-width: 0;
+}
+
+@media (max-width: 800px) {
+  .mode-notice-wrap,
+  .mode-notice-wrap--tall {
+    margin: 12px 0;
+    height: auto;
+    align-items: stretch;
+  }
+
+  .mode-notice {
+    --n-padding: 9px 11px !important;
+  }
+
+  .mode-notice,
+  .mode-notice .n-alert-body,
+  .mode-notice .n-alert-body__content {
+    font-size: 10.5px;
+    line-height: 1.65;
+  }
+}
+
+/* ---------- 设置面板主操作按钮 ---------- */
+
+.start-button {
+  position: relative;
+  overflow: hidden;
+  color: var(--text-muted) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.04)), var(--glass-bg-soft) !important;
+  box-shadow: var(--shadow-xs) !important;
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1.3, 0.36, 1),
+    box-shadow 0.32s ease,
+    background 0.32s ease !important;
+}
+
+.start-button.is-ready {
+  color: #fff !important;
+  background: linear-gradient(135deg, #24b891 0%, #0f8a6c 54%, #0b7565 100%) !important;
+  box-shadow:
+    0 16px 30px -12px rgba(15, 138, 108, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -3px 8px rgba(0, 54, 42, 0.24) !important;
+}
+
+.start-button.is-ready::before {
+  content: '';
+  position: absolute;
+  inset: 1px 1px 48% 1px;
+  border-radius: 12px 12px 45% 45%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+
+.start-button.is-ready:hover:not(.n-button--disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 20px 36px -12px rgba(15, 138, 108, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.58),
+    inset 0 -3px 8px rgba(0, 54, 42, 0.24) !important;
+}
+
+.start-button.is-ready:active:not(.n-button--disabled) {
+  transform: translateY(1px) scale(0.992);
+}
+
+.start-button .n-button__content,
+.start-button .n-button__icon {
+  position: relative;
+  z-index: 1;
 }
