@@ -15,7 +15,7 @@ const props = withDefaults(defineProps<{
 })
 
 const HERO_EYEBROW = '隐私优先的浏览器工具'
-const HERO_TITLE_LINE_1 = '开源的文件格式'
+const HERO_TITLE_LINE_1 = '在线文件格式'
 const HERO_TITLE_LINE_2 = '转换工具'
 const HERO_TITLE_FULL = `${HERO_TITLE_LINE_1}${HERO_TITLE_LINE_2}`
 const HERO_DESC_LEAD = '无需上传，无需注册。图片、PDF、办公文档与音频处理直接在你的本地浏览器中完成，'
